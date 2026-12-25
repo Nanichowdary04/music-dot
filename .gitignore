@@ -1,0 +1,20 @@
+# Local secrets & user-specific API keys (DPAPI-encrypted per Windows user)
+youtube-music.key
+*.key
+
+# Runtime logs & cached compiled binaries (auto-rebuilt on first launch)
+*.log
+*.dll
+*.exe
+
+# Optional local sprite images & backups
+pictures/off/
+pictures/*.png
+
+# Unrelated sibling tools & scratch files in local workspace
+TouchpadControl.*
+Start Touchpad Control.cmd
+WindowMagic.*
+Start Window Magic.cmd
+designs.html
+new-runners.png
