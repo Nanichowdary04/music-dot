@@ -1,4 +1,4 @@
-﻿# Music Dot: a tiny dot at the top of the screen. It opens into the player on the home screen, or when clicked, and shrinks back when you work in a window.
+# Music Dot: a tiny dot at the top of the screen. It opens into the player on the home screen, or when clicked, and shrinks back when you work in a window.
 
 # ---- Change these to taste ----
 $DotSize = 18
@@ -811,6 +811,14 @@ function New-HeroOverlay($name) {
             $gold = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M0,-24 L6,-15 L14,-17 L5,-11 L0,-6 L-5,-11 L-14,-17 L-6,-15 Z' Fill='#FFE27A'/>")
             $null = $burst.Children.Add($gold)
         }
+        'Thor*' {
+            # Flickering electric-cyan lightning arcs behind Thor + thunderbolt burst on seek!
+            $arc = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M-16,-19 L-28,-13 L-22,-11 L-40,-4 L-33,-12 L-48,-6 M-18,-9 L-30,-4 L-26,-1 L-46,-2' Stroke='#B064EEFF' StrokeThickness='1.1' StrokeLineJoin='Bevel' Opacity='0'/>")
+            $null = $trail.Children.Add($arc)
+            $moves += @{ Move = $arc; Property = [Windows.UIElement]::OpacityProperty; Run = New-Run { param($a) [Math]::Pow((1 + [Math]::Cos($a)) / 2, 3) } 640 0 }
+            $bolt = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M3,-29 L-6,-14 L1,-14 L-5,-1 L10,-17 L2,-17 L9,-29 Z' Fill='#E8FCFF' Stroke='#4CE8FF' StrokeThickness='1'/>")
+            $null = $burst.Children.Add($bolt)
+        }
     }
     $bs = New-Object Windows.Media.ScaleTransform(0.5, 0.5, 0, -14)
     $burst.RenderTransform = $bs
@@ -843,11 +851,12 @@ function Trigger-SeekBurst {
 $autoMood = $true
 function Get-MoodHero($key) {
     $k = "$key".ToLowerInvariant()
-    if ($k -match 'dark|night|shadow|batman|gotham|vengeance|noir|rock|rage|storm|black|way|bruce|heavy|demon|hell|blood') { return 3 } # Batman
+    if ($heroes.Count -ge 5 -and $k -match 'thor|thunder|storm|lightning|viking|valhalla|hammer|axe|asgard|odin|epic|battle|warrior|beast|revenge|immigrant|god') { return 4 } # Thor
+    if ($k -match 'dark|night|shadow|batman|gotham|vengeance|noir|rock|rage|black|way|bruce|heavy|demon|hell|blood') { return 3 } # Batman
     if ($k -match 'moon|midnight|love|dream|slow|sad|alone|chill|lofi|sleep|rain|ghost|soul|calm|knight|empty|soft|tear|broken') { return 2 } # Moon Knight
     if ($k -match 'spider|web|sunflower|happy|dance|party|pop|jump|vibe|summer|groove|fun|shine|young|smile|candy|sweet|bounce') { return 1 } # Spider-Man
-    if ($k -match 'iron|stark|metal|thunder|power|fire|rocket|star|hype|fast|run|war|gold|hero|boost|energy|light|electric|burn') { return 0 } # Iron Man
-    # Deterministic fair rotation fallback across all 4 heroes
+    if ($k -match 'iron|stark|metal|power|fire|rocket|star|hype|fast|run|war|gold|hero|boost|energy|light|electric|burn') { return 0 } # Iron Man
+    # Deterministic fair rotation fallback across all heroes
     $sum = 0; foreach ($ch in $k.ToCharArray()) { $sum += [int]$ch }
     return ($sum % $heroes.Count)
 }
@@ -878,7 +887,7 @@ function Switch-Hero {
     }
 }
 
-# Right-click Character submenu (4 3D heroes + auto-mood toggle + next).
+# Right-click Character submenu (5 3D heroes + auto-mood toggle + next).
 if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
     for ($hi = 0; $hi -lt $heroes.Count; $hi++) {
         $mi = New-Object Windows.Controls.MenuItem -Property @{ Header = $heroNames[$hi]; Tag = $hi }
