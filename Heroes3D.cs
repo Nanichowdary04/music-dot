@@ -1387,402 +1387,9 @@ namespace MusicDot
             return hero;
         }
 
-        // Helper: 3D jagged lightning bolt stretching along +Z from (0,0,0) to (0,0,length)
-        static Model3DGroup MakeLightningBolt(double length, double thickness, Material mat)
-        {
-            var g = new Model3DGroup();
-            double[] xs = { 0.0, 0.05, -0.06, 0.04, -0.04, 0.0 };
-            double[] ys = { 0.0, 0.07, -0.05, 0.06, -0.03, 0.0 };
-            int segs = xs.Length - 1;
-            for (int i = 0; i < segs; i++)
-            {
-                double z0 = length * i / segs;
-                double z1 = length * (i + 1) / segs;
-                double dx = xs[i + 1] - xs[i];
-                double dy = ys[i + 1] - ys[i];
-                double dz = z1 - z0;
-                double len = Math.Sqrt(dx * dx + dy * dy + dz * dz);
-                double yaw = Math.Atan2(dx, dz) * 180.0 / Math.PI;
-                double pitch = -Math.Atan2(dy, Math.Sqrt(dx * dx + dz * dz)) * 180.0 / Math.PI;
-                g.Children.Add(Part(MakeBox(thickness, thickness, len + 0.02, 0, 0, len / 2.0), mat,
-                    Place(xs[i], ys[i], z0, pitch, yaw, 0)));
-            }
-            return g;
-        }
-
-        // Iconic DOCTOR DOOM (brushed steel Latverian armor, iron mask w/ grill, draped emerald hood & cloak,
-        // twin gold chest clasps, emerald tunic tabard, glowing green sorcery palm blast!)
-        static Model3DGroup MakeDoctorDoom(double scale, out ScaleTransform3D doomBlastScale,
-            out TranslateTransform3D slide, out TranslateTransform3D hop, out AxisAngleRotation3D lean, out AxisAngleRotation3D torsoYaw,
-            out AxisAngleRotation3D lThigh, out AxisAngleRotation3D lKnee, out AxisAngleRotation3D rThigh, out AxisAngleRotation3D rKnee,
-            out AxisAngleRotation3D rArm, out AxisAngleRotation3D rElb, out AxisAngleRotation3D lArm, out AxisAngleRotation3D lElb,
-            out AxisAngleRotation3D headPitch)
-        {
-            var ironPlate = MakeSolidMat("#8E99A8", "#FFFFFF", 136);
-            var ironDark = MakeSolidMat("#586372", "#DCE6F2", 108);
-            var emeraldOuter = MakeSolidMat("#0E6638", "#5AE08E", 34);
-            var emeraldInner = MakeSolidMat("#083E22", "#34A862", 22);
-            var goldClasp = MakeSolidMat("#E0B23C", "#FFF6B8", 122);
-            var leather = MakeSolidMat("#2F241E", "#7A6050", 28);
-            var magicGreen = MakeGlowMat("#3AFF7A");
-            var magicCore = MakeGlowMat("#EEFFF2");
-
-            // Brushed Latverian steel cuirass under emerald tunic strapwork
-            var doomTorsoTex = RenderTex(512, 512, dc =>
-            {
-                dc.DrawRectangle(new SolidColorBrush(Hex("#0E6638")), null, new Rect(0, 0, 512, 512));
-                var seam = new Pen(new SolidColorBrush(Hex("#07361E")), 6);
-                var gold = new SolidColorBrush(Hex("#E0B23C"));
-                // Exposed silver chest/rib plates visible inside emerald tunic vest
-                dc.DrawRectangle(new SolidColorBrush(Hex("#8692A2")), seam, new Rect(176, 138, 160, 128));
-                dc.DrawGeometry(new SolidColorBrush(Hex("#6D7888")), seam, Geometry.Parse("M192,266 L320,266 L306,395 L206,395 Z"));
-                // Armored horizontal plate seams
-                dc.DrawLine(seam, new Point(196, 310), new Point(316, 310));
-                dc.DrawLine(seam, new Point(202, 355), new Point(310, 355));
-                // Emerald diagonal cloak lapels & gold chain border
-                dc.DrawGeometry(new SolidColorBrush(Hex("#0E6638")), seam, Geometry.Parse("M110,60 L204,132 L182,420 L110,420 Z"));
-                dc.DrawGeometry(new SolidColorBrush(Hex("#0E6638")), seam, Geometry.Parse("M402,60 L308,132 L330,420 L402,420 Z"));
-                dc.DrawLine(new Pen(gold, 6), new Point(190, 148), new Point(322, 148));
-                PaintMuscleShading(dc, 512, 512, 56);
-            });
-            var doomTorsoMat = MakeMat(doomTorsoTex, "#D0E0EE", 92);
-
-            // Classic Iron Doom Mask (high-contrast 512px -> 128px): riveted steel faceplate, angular brow/cheek bevels,
-            // deep shadowed eye sockets with piercing white-green eyes, unmistakable iron mouth-grill!
-            var doomMaskTex = RenderTex(512, 512, dc =>
-            {
-                dc.DrawRectangle(new SolidColorBrush(Hex("#9BA6B4")), null, new Rect(0, 0, 512, 512));
-                var darkSteel = new SolidColorBrush(Hex("#6B7582"));
-                var cavity = new SolidColorBrush(Hex("#0C1210"));
-                var seam = new Pen(new SolidColorBrush(Hex("#252D34")), 7);
-                var highlight = new Pen(new SolidColorBrush(Color.FromArgb(140, 255, 255, 255)), 5);
-                // Brushed cheek & temple angular steel planes
-                dc.DrawGeometry(darkSteel, seam, Geometry.Parse("M148,195 L202,250 L190,348 L140,318 Z"));
-                dc.DrawGeometry(darkSteel, seam, Geometry.Parse("M364,195 L310,250 L322,348 L372,318 Z"));
-                dc.DrawLine(highlight, new Point(256, 150), new Point(256, 272)); // crisp nose ridge highlight
-                // Deep dark emerald shadow cast inside hood around mask perimeter
-                var sdL = new LinearGradientBrush(Color.FromArgb(225, 6, 36, 20), Color.FromArgb(0, 6, 36, 20), 0);
-                dc.DrawRectangle(sdL, null, new Rect(0, 0, 168, 512));
-                var sdR = new LinearGradientBrush(Color.FromArgb(0, 6, 36, 20), Color.FromArgb(225, 6, 36, 20), 0);
-                dc.DrawRectangle(sdR, null, new Rect(344, 0, 168, 512));
-                // Sculpted menacing iron brow plate overhanging eye recesses
-                dc.DrawGeometry(new SolidColorBrush(Hex("#7C8794")), seam, Geometry.Parse("M164,162 L256,192 L348,162 L340,204 L256,228 L172,204 Z"));
-                // Deep black recessed eye sockets + razor-sharp glowing white-emerald slits
-                dc.DrawGeometry(cavity, seam, Geometry.Parse("M170,210 L242,232 L236,262 L168,246 Z"));
-                dc.DrawGeometry(cavity, seam, Geometry.Parse("M342,210 L270,232 L276,262 L344,246 Z"));
-                dc.DrawGeometry(new SolidColorBrush(Hex("#E8FFF0")), null, Geometry.Parse("M184,226 L232,238 L228,250 L184,240 Z"));
-                dc.DrawGeometry(new SolidColorBrush(Hex("#E8FFF0")), null, Geometry.Parse("M328,226 L280,238 L284,250 L328,240 Z"));
-                // Iconic heavy riveted rectangular iron mouth-grill!
-                dc.DrawRectangle(cavity, new Pen(new SolidColorBrush(Hex("#353F48")), 10), new Rect(188, 304, 136, 72));
-                var barPen = new Pen(new SolidColorBrush(Hex("#A4B0BE")), 9);
-                for (int gx = 208; gx <= 304; gx += 24) dc.DrawLine(barPen, new Point(gx, 304), new Point(gx, 376));
-                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#46505A")), 6), new Point(188, 340), new Point(324, 340));
-                // Cheek & brow steel rivets
-                var riv = new SolidColorBrush(Hex("#3A424C"));
-                foreach (var pt in new[] { new Point(176, 306), new Point(336, 306), new Point(176, 368), new Point(336, 368), new Point(256, 174) })
-                    dc.DrawEllipse(riv, null, pt, 8, 8);
-            });
-            var doomMaskMat = MakeMat(doomMaskTex, "#FFFFFF", 142);
-
-            var root = new Model3DGroup();
-            slide = new TranslateTransform3D(0, 0, 0);
-            hop = new TranslateTransform3D(0, 0, 0);
-            lean = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 6);
-            var xf = new Transform3DGroup();
-            xf.Children.Add(new ScaleTransform3D(scale, scale, scale));
-            xf.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), 180))); // face Thor (-Z)
-            xf.Children.Add(new RotateTransform3D(lean));
-            xf.Children.Add(hop);
-            xf.Children.Add(slide);
-            root.Transform = xf;
-
-            root.Children.Add(MakeGroundShadow(0.38, 0.24));
-            // Pelvis + green battle tunic skirt / front & back tabards
-            root.Children.Add(Part(MakeEllipsoid(0.205, 0.130, 0.155, 12, 18, 0, 0.88, 0), emeraldOuter));
-            var frontTabard = MakeCurvedSheet(5, 4, (u, v) => new Point3D((u - 0.5) * (0.20 + 0.04 * v), 0.90 - 0.50 * v, 0.16 + 0.02 * v));
-            root.Children.Add(Part(frontTabard, emeraldOuter, null, emeraldInner));
-
-            // Heavy articulated iron-armored Doom legs resting flat at y = 0!
-            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
-            lThigh = MakePivot(out lThighP, 0.132, 0.88, 0, new Vector3D(1, 0, 0), -18);
-            rThigh = MakePivot(out rThighP, -0.132, 0.88, 0, new Vector3D(1, 0, 0), 18);
-            lKnee = MakePivot(out lKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 22);
-            rKnee = MakePivot(out rKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 16);
-            foreach (var tp in new[] { lThighP, rThighP })
-            {
-                tp.Children.Add(Part(MakeEllipsoid(0.104, 0.104, 0.104, 8, 12), ironDark));
-                tp.Children.Add(Part(MakeLimb(0.116, 0.108, 0.088, 0.42, 1.05, 0.36, 18), ironPlate));
-                tp.Children.Add(Part(MakeEllipsoid(0.088, 0.084, 0.096, 10, 14, 0, -0.41, 0.032), ironDark));
-            }
-            AddSculptedBoot(lKneeP, 0.46, ironPlate, ironPlate, ironDark, 1.06, ironDark, 0.18);
-            AddSculptedBoot(rKneeP, 0.46, ironPlate, ironPlate, ironDark, 1.06, ironDark, 0.18);
-            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
-            root.Children.Add(lThighP); root.Children.Add(rThighP);
-
-            // Broad armored torso + waist twist + twin iconic GOLD cloak clasps + leather belt!
-            Model3DGroup torsoG;
-            MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 8);
-            torsoYaw = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-            ((Transform3DGroup)torsoG.Transform).Children.Insert(0, new RotateTransform3D(torsoYaw));
-            torsoG.Children.Add(Part(MakeHeroTorso(1.10, 1.00), doomTorsoMat));
-            torsoG.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.10, 0.214, 0.162), new RingSpec(0.02, 0.220, 0.166) }, 20, true, true), leather));
-            torsoG.Children.Add(Part(MakeBox(0.095, 0.078, 0.044, 0, 0.06, 0.172), goldClasp));
-            // Twin golden chest medallions + chain strap holding emerald cloak!
-            torsoG.Children.Add(Part(MakeEllipsoid(0.062, 0.062, 0.026, 10, 16, 0.185, 0.47, 0.205), goldClasp));
-            torsoG.Children.Add(Part(MakeEllipsoid(0.062, 0.062, 0.026, 10, 16, -0.185, 0.47, 0.205), goldClasp));
-            torsoG.Children.Add(Part(MakeBox(0.32, 0.022, 0.022, 0, 0.46, 0.212), goldClasp));
-            foreach (var sx in new[] { 1.0, -1.0 })
-                torsoG.Children.Add(Part(MakeEllipsoid(0.146, 0.110, 0.132, 10, 16, sx * 0.33, 0.50, 0.0), emeraldOuter));
-
-            // Flowing royal emerald-green Doctor Doom cape!
-            var doomCape = MakeCurvedSheet(10, 12, (u, v) =>
-            {
-                double s = u - 0.5;
-                double w = 0.28 + 0.36 * Math.Pow(v, 0.72);
-                return new Point3D(s * 2.0 * w, -1.26 * v + 0.06 * Math.Cos(s * Math.PI * 2.0) * v,
-                    -0.14 * v - 0.36 * Math.Pow(v, 1.32) + 0.07 * Math.Cos(u * 3.0 * Math.PI) * v);
-            });
-            torsoG.Children.Add(Part(doomCape, emeraldOuter, Place(0, 0.57, -0.12, 34, 0, 0), emeraldInner));
-
-            // Iron Doom Mask: sleek painted riveted faceplate + flush glowing white-green eye slits + continuous emerald draped hood!
-            Model3DGroup headG;
-            headPitch = MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -6);
-            headG.Children.Add(Part(MakeLimb(0.092, 0.098, 0.114, 0.12, 1.0, 0.5, 14), ironDark));
-            headG.Children.Add(Part(MakeSculptedHead(0.96, 0.96, 0.98), doomMaskMat));
-            // Subtle flush sculpted nose ridge (no boxy floating bars!)
-            headG.Children.Add(Part(MakeBox(0.022, 0.056, 0.020), ironPlate, Place(0, 0.194, 0.174)));
-            // Razor-sharp glowing white-green eyes nested right inside recessed eye cavities
-            headG.Children.Add(Part(MakeBox(0.040, 0.013, 0.014), magicGreen, Place(0.046, 0.218, 0.174, 0, 14, 10)));
-            headG.Children.Add(Part(MakeBox(0.040, 0.013, 0.014), magicGreen, Place(-0.046, 0.218, 0.174, 0, -14, -10)));
-            headG.Children.Add(Part(MakeBox(0.024, 0.008, 0.016), magicCore, Place(0.046, 0.218, 0.177, 0, 14, 10)));
-            headG.Children.Add(Part(MakeBox(0.024, 0.008, 0.016), magicCore, Place(-0.046, 0.218, 0.177, 0, -14, -10)));
-            var doomHood = MakeCurvedSheet(14, 20, (u, v) =>
-            {
-                double ang = (u - 0.5) * 1.28 * Math.PI;
-                double y = 0.430 - 0.46 * v - 0.03 * (1 - Math.Cos(ang)) * (1 - v);
-                double dome = Math.Sin(Math.Min(1.0, v * 1.08 + 0.05) * Math.PI * 0.52);
-                double rX = 0.04 + 0.178 * dome;
-                double rZ = 0.06 + 0.178 * dome;
-                double browFwd = 0.088 * Math.Pow(Math.Abs(u - 0.5) * 2.0, 1.5) * Math.Sin(v * Math.PI * 0.92);
-                double peakFwd = 0.11 * Math.Pow(1.0 - v, 1.2) * Math.Cos(ang * 0.6);
-                double x = rX * Math.Sin(ang);
-                double z = -rZ * Math.Cos(ang) + browFwd + peakFwd;
-                if (v > 0.72) { double fl = (v - 0.72) / 0.28; x *= 1.0 + 0.34 * fl; z *= 1.0 + 0.22 * fl; }
-                return new Point3D(x, y, z);
-            });
-            headG.Children.Add(Part(doomHood, emeraldInner, null, emeraldOuter));
-            torsoG.Children.Add(headG);
-
-            // Articulated armored gauntlets + glowing EMERALD ELDITCH SORCERY BLAST shooting at Thor!
-            Model3DGroup lArmP, rArmP, lElbP, rElbP;
-            rArm = MakePivot(out rArmP, -0.33, 0.48, 0, new Vector3D(1, 0, 0), -58);
-            lArm = MakePivot(out lArmP, 0.33, 0.48, 0, new Vector3D(1, 0, 0), -46);
-            rElb = MakePivot(out rElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -28);
-            lElb = MakePivot(out lElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -36);
-            foreach (var ap in new[] { lArmP, rArmP })
-            {
-                ap.Children.Add(Part(MakeLimb(0.094, 0.088, 0.072, 0.29, 1.04, 0.36, 16), ironPlate));
-                ap.Children.Add(Part(MakeEllipsoid(0.068, 0.068, 0.068, 8, 12, 0, -0.29, 0), ironDark));
-            }
-            foreach (var ep in new[] { lElbP, rElbP })
-            {
-                ep.Children.Add(Part(MakeLimb(0.080, 0.076, 0.062, 0.26, 1.04, 0.32, 16), ironPlate));
-                AddFist(ep, -0.29, ironPlate, 1.02, ironDark);
-            }
-            // Right palm: glowing green eldritch plasma sphere + forward energy bolt aimed straight at Thor!
-            rElbP.Children.Add(Part(MakeEllipsoid(0.085, 0.085, 0.085, 10, 14, 0, -0.32, 0.08), magicGreen));
-            rElbP.Children.Add(Part(MakeEllipsoid(0.048, 0.048, 0.048, 8, 10, 0, -0.32, 0.08), magicCore));
-            doomBlastScale = new ScaleTransform3D(0.01, 0.01, 0.01);
-            var dbWrap = new Model3DGroup { Transform = new Transform3DGroup { Children = { doomBlastScale, Place(0, -0.32, 0.16) } } };
-            dbWrap.Children.Add(MakeLightningBolt(0.84, 0.046, magicGreen));
-            dbWrap.Children.Add(MakeLightningBolt(0.82, 0.022, magicCore));
-            rElbP.Children.Add(dbWrap);
-
-            lArmP.Children.Add(lElbP); rArmP.Children.Add(rElbP);
-            torsoG.Children.Add(lArmP); torsoG.Children.Add(rArmP);
-            root.Children.Add(torsoG);
-            return root;
-        }
-
-        // Articulated armored Doombot / Latverian Heavy Enforcer supporting Doctor Doom
-        static Model3DGroup MakeRealisticEnemy(bool isWarlord, double scale,
-            out TranslateTransform3D slide, out TranslateTransform3D hop, out AxisAngleRotation3D lean, out AxisAngleRotation3D torsoYaw,
-            out AxisAngleRotation3D lThigh, out AxisAngleRotation3D lKnee, out AxisAngleRotation3D rThigh, out AxisAngleRotation3D rKnee,
-            out AxisAngleRotation3D rArm, out AxisAngleRotation3D rElb, out AxisAngleRotation3D lArm, out AxisAngleRotation3D lElb,
-            out AxisAngleRotation3D headPitch)
-        {
-            var undersuit = MakeSolidMat(isWarlord ? "#1A2226" : "#1C1A19", "#556068", 32);
-            var steelPlate = MakeSolidMat(isWarlord ? "#5A6572" : "#444954", "#E2ECFA", 104);
-            var trimMat = MakeSolidMat(isWarlord ? "#1B7A46" : "#8F6D48", isWarlord ? "#7AF0A8" : "#FFDDA8", 92);
-            var leather = MakeSolidMat("#30231C", "#785D4C", 28);
-            var bladeSteel = MakeSolidMat("#C8D2E0", "#FFFFFF", 135);
-            var visorGlow = MakeGlowMat(isWarlord ? "#4DFF88" : "#FF3D45");
-            var clothMat = MakeSolidMat(isWarlord ? "#0E5C34" : "#3A2C24", "#4DC47E", 22);
-
-            // Baked riveted dark-plate torso armor texture (scaled to 128x128 in RenderTex!)
-            var armorTex = RenderTex(512, 512, dc =>
-            {
-                string baseHex = isWarlord ? "#323E52" : "#3B3E47";
-                string trimHex = isWarlord ? "#7892B8" : "#967248";
-                dc.DrawRectangle(new SolidColorBrush(Hex(baseHex)), null, new Rect(0, 0, 512, 512));
-                var seam = new Pen(new SolidColorBrush(Hex("#14171D")), 6);
-                var trim = new Pen(new SolidColorBrush(Hex(trimHex)), 7);
-                var hi = new Pen(new SolidColorBrush(Color.FromArgb(70, 220, 232, 255)), 3.5);
-                // Layered cuirass plates & abdominal lames
-                dc.DrawGeometry(null, seam, Geometry.Parse("M140,120 L256,196 L372,120 M162,255 L350,255 M172,320 L340,320 M180,382 L332,382 M256,196 L256,420"));
-                dc.DrawGeometry(null, trim, Geometry.Parse("M164,132 L256,188 L348,132"));
-                dc.DrawGeometry(null, hi, Geometry.Parse("M166,248 L346,248"));
-                // Ribbed shoulder straps & brass/steel chest rivets
-                dc.DrawRectangle(new SolidColorBrush(Hex("#25201D")), seam, new Rect(150, 412, 212, 46));
-                var rivet = new SolidColorBrush(Hex(trimHex));
-                foreach (var rx in new[] { 186, 326 })
-                    foreach (var ry in new[] { 170, 232, 292, 352 })
-                        dc.DrawEllipse(rivet, null, new Point(rx, ry), 7, 7);
-                // Subtle glowing battle-core slit
-                dc.DrawEllipse(new SolidColorBrush(Hex(isWarlord ? "#FF6E2A" : "#C84238")), null, new Point(256, 208), 16, 10);
-                PaintMuscleShading(dc, 512, 512, 68);
-            });
-            var armorMat = MakeMat(armorTex, "#C0D0E4", 82);
-
-            // Battle-scarred masked helm texture
-            var helmTex = RenderTex(256, 256, dc =>
-            {
-                dc.DrawRectangle(new SolidColorBrush(Hex(isWarlord ? "#2B3547" : "#343740")), null, new Rect(0, 0, 256, 256));
-                var dark = new SolidColorBrush(Hex("#0F1217"));
-                // Deep T-visor opening + faceplate breathing vents
-                dc.DrawGeometry(dark, null, Geometry.Parse("M68,96 L188,96 L176,126 L138,124 L138,192 L118,192 L118,124 L80,126 Z"));
-                var vent = new Pen(new SolidColorBrush(Hex(isWarlord ? "#7892B8" : "#967248")), 4);
-                dc.DrawLine(vent, new Point(88, 152), new Point(112, 162));
-                dc.DrawLine(vent, new Point(168, 152), new Point(144, 162));
-                dc.DrawLine(vent, new Point(88, 170), new Point(112, 180));
-                dc.DrawLine(vent, new Point(168, 170), new Point(144, 180));
-            });
-            var helmMat = MakeMat(helmTex, "#B8C8DE", 92);
-
-            var root = new Model3DGroup();
-            slide = new TranslateTransform3D(0, 0, 0);
-            hop = new TranslateTransform3D(0, 0, 0);
-            lean = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 8);
-            var xf = new Transform3DGroup();
-            xf.Children.Add(new ScaleTransform3D(scale, scale, scale));
-            xf.Children.Add(new RotateTransform3D(new AxisAngleRotation3D(new Vector3D(0, 1, 0), 180))); // face Thor (-Z)
-            xf.Children.Add(new RotateTransform3D(lean));
-            xf.Children.Add(hop);
-            xf.Children.Add(slide);
-            root.Transform = xf;
-
-            root.Children.Add(MakeGroundShadow(0.36, 0.22));
-            // Pelvis + armored tassets
-            root.Children.Add(Part(MakeEllipsoid(0.198, 0.125, 0.148, 12, 18, 0, 0.88, 0), undersuit));
-            root.Children.Add(Part(MakeBox(0.14, 0.24, 0.04), steelPlate, Place(0.18, 0.74, 0.04, 0, 0, -10)));
-            root.Children.Add(Part(MakeBox(0.14, 0.24, 0.04), steelPlate, Place(-0.18, 0.74, 0.04, 0, 0, 10)));
-
-            // Articulated armored legs with sculpted boots resting cleanly at y = 0!
-            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
-            lThigh = MakePivot(out lThighP, 0.128, 0.88, 0, new Vector3D(1, 0, 0), -18);
-            rThigh = MakePivot(out rThighP, -0.128, 0.88, 0, new Vector3D(1, 0, 0), 18);
-            lKnee = MakePivot(out lKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 22);
-            rKnee = MakePivot(out rKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 16);
-            foreach (var tp in new[] { lThighP, rThighP })
-            {
-                tp.Children.Add(Part(MakeEllipsoid(0.100, 0.100, 0.100, 8, 12), undersuit));
-                tp.Children.Add(Part(MakeLimb(0.112, 0.104, 0.084, 0.42, 1.05, 0.36, 16), steelPlate));
-                tp.Children.Add(Part(MakeEllipsoid(0.084, 0.080, 0.092, 10, 14, 0, -0.41, 0.030), trimMat));
-            }
-            AddSculptedBoot(lKneeP, 0.46, undersuit, steelPlate, leather, 1.04, trimMat, 0.24);
-            AddSculptedBoot(rKneeP, 0.46, undersuit, steelPlate, leather, 1.04, trimMat, 0.24);
-            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
-            root.Children.Add(lThighP); root.Children.Add(rThighP);
-
-            // Broad armored torso + waist twist
-            Model3DGroup torsoG;
-            var torsoPitch = MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 8);
-            torsoYaw = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-            ((Transform3DGroup)torsoG.Transform).Children.Insert(0, new RotateTransform3D(torsoYaw));
-            torsoG.Children.Add(Part(MakeHeroTorso(isWarlord ? 1.08 : 1.00, 0.96), armorMat));
-            torsoG.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.10, 0.206, 0.156), new RingSpec(0.02, 0.214, 0.162) }, 18, true, true), leather));
-            torsoG.Children.Add(Part(MakeBox(0.085, 0.075, 0.042, 0, 0.06, 0.165), trimMat));
-            // Layered armored pauldrons with ridge trim
-            foreach (var sx in new[] { 1.0, -1.0 })
-            {
-                torsoG.Children.Add(Part(MakeEllipsoid(0.142, 0.108, 0.130, 10, 14, sx * 0.32, 0.50, 0.0), steelPlate));
-                torsoG.Children.Add(Part(MakeEllipsoid(0.150, 0.036, 0.138, 8, 12, sx * 0.33, 0.555, 0.0), trimMat));
-                if (isWarlord)
-                    torsoG.Children.Add(Part(MakeCone(0.040, 0.040, 0.16, sx * 0.06, -0.04, 8), trimMat, Place(sx * 0.38, 0.56, 0.0)));
-            }
-            // Tattered dark shoulder sash / warlord fur cloak
-            var cloakMesh = MakeCurvedSheet(6, 8, (u, v) =>
-            {
-                double s = u - 0.5;
-                double w = (isWarlord ? 0.28 : 0.18) + 0.22 * v;
-                return new Point3D(s * 2 * w, -0.92 * v, -0.14 - 0.28 * v + 0.04 * Math.Cos(u * 4 * Math.PI) * v);
-            });
-            torsoG.Children.Add(Part(cloakMesh, clothMat, Place(0, 0.56, -0.02, 22, 0, 0), undersuit));
-
-            // Realistic armored war-helm + glowing visor eye slits!
-            Model3DGroup headG;
-            headPitch = MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -6);
-            headG.Children.Add(Part(MakeLimb(0.088, 0.092, 0.108, 0.12, 1.0, 0.5, 12), undersuit));
-            headG.Children.Add(Part(MakeSculptedHead(0.95, 0.96, 0.98), helmMat));
-            headG.Children.Add(Part(MakeBox(0.046, 0.016, 0.022, 0.046, 0.214, 0.172), visorGlow, Place(0, 0, 0, 0, 14, 10)));
-            headG.Children.Add(Part(MakeBox(0.046, 0.016, 0.022, -0.046, 0.214, 0.172), visorGlow, Place(0, 0, 0, 0, -14, -10)));
-            if (isWarlord)
-            {
-                // Curved iron Viking-warlord horns + forehead crest
-                headG.Children.Add(Part(MakeBox(0.036, 0.14, 0.22, 0, 0.36, -0.01), trimMat));
-                headG.Children.Add(Part(MakeCone(0.032, 0.032, 0.20, 0.08, 0.04, 8), trimMat, Place(0.14, 0.29, 0.02, 12, 0, -34)));
-                headG.Children.Add(Part(MakeCone(0.032, 0.032, 0.20, -0.08, 0.04, 8), trimMat, Place(-0.14, 0.29, 0.02, 12, 0, 34)));
-            }
-            else
-            {
-                // Sleek armored ridge brow
-                headG.Children.Add(Part(MakeBox(0.032, 0.09, 0.21, 0, 0.36, 0.01), trimMat));
-            }
-            torsoG.Children.Add(headG);
-
-            // Articulated Arms & Realistic Forged Weapons
-            Model3DGroup lArmP, rArmP, lElbP, rElbP;
-            rArm = MakePivot(out rArmP, -0.32, 0.48, 0, new Vector3D(1, 0, 0), -46);
-            lArm = MakePivot(out lArmP, 0.32, 0.48, 0, new Vector3D(1, 0, 0), -38);
-            rElb = MakePivot(out rElbP, 0, -0.28, 0, new Vector3D(1, 0, 0), -34);
-            lElb = MakePivot(out lElbP, 0, -0.28, 0, new Vector3D(1, 0, 0), -48);
-            foreach (var ap in new[] { lArmP, rArmP })
-            {
-                ap.Children.Add(Part(MakeLimb(0.088, 0.082, 0.068, 0.28, 1.04, 0.36, 14), undersuit));
-                ap.Children.Add(Part(MakeEllipsoid(0.062, 0.062, 0.062, 8, 10, 0, -0.28, 0), steelPlate));
-            }
-            foreach (var ep in new[] { lElbP, rElbP })
-            {
-                ep.Children.Add(Part(MakeLimb(0.074, 0.070, 0.058, 0.25, 1.04, 0.32, 14), steelPlate));
-                AddFist(ep, -0.28, leather, 0.98, trimMat);
-            }
-            if (isWarlord)
-            {
-                // Heavy steel halberd / war spear held firmly in right hand!
-                rElbP.Children.Add(Part(MakeBox(0.032, 0.032, 1.18, 0, -0.28, 0.26), leather));
-                rElbP.Children.Add(Part(MakeBox(0.026, 0.060, 0.34, 0, -0.28, 0.92), bladeSteel));
-                rElbP.Children.Add(Part(MakeBox(0.032, 0.200, 0.14, 0, -0.36, 0.78), steelPlate));
-                rElbP.Children.Add(Part(MakeBox(0.036, 0.026, 0.30, 0, -0.28, 0.92), visorGlow));
-            }
-            else
-            {
-                // Forged curved marauder war-sword in right hand + round strapped iron buckler shield on left forearm!
-                rElbP.Children.Add(Part(MakeBox(0.032, 0.040, 0.18, 0, -0.28, 0.04), leather));
-                rElbP.Children.Add(Part(MakeBox(0.088, 0.120, 0.032, 0, -0.28, 0.13), trimMat));
-                rElbP.Children.Add(Part(MakeBox(0.024, 0.062, 0.52, 0, -0.28, 0.40), bladeSteel));
-                rElbP.Children.Add(Part(MakeCone(0.036, 0.016, 0.14, 0, 0, 6), bladeSteel, Place(0, -0.28, 0.65, 90, 0, 0)));
-                // Round hammered shield strapped firmly on left forearm
-                lElbP.Children.Add(Part(MakeEllipsoid(0.24, 0.24, 0.036, 12, 18, 0.06, -0.20, 0.08), steelPlate, Place(0, 0, 0, 0, 35, 0)));
-                lElbP.Children.Add(Part(MakeEllipsoid(0.09, 0.09, 0.050, 8, 12, 0.06, -0.20, 0.10), trimMat, Place(0, 0, 0, 0, 35, 0)));
-            }
-            lArmP.Children.Add(lElbP); rArmP.Children.Add(rElbP);
-            torsoG.Children.Add(lArmP); torsoG.Children.Add(rArmP);
-            root.Children.Add(torsoG);
-            return root;
-        }
-
         // =========================================================================
-        // 5. THOR vs. DOCTOR DOOM (& Armored Doombot!) — 5-Beat Cinema Fight!
+        // 5. THOR (Solo Heroic Flight through a Roaring Thunder Storm,
+        //    Dual-Wielding Forged Mjolnir & Stormbreaker!)
         // =========================================================================
         public static Hero3D BuildThor()
         {
@@ -1792,81 +1399,12 @@ namespace MusicDot
             var capeOuter = MakeSolidMat("#C41B24", "#FF7878", 38);
             var capeInner = MakeSolidMat("#7A1016", "#D24848", 24);
             var leatherMat = MakeSolidMat("#3E2B20", "#8A6C56", 34);
-            var grootWood = MakeSolidMat("#5C3D28", "#9B7456", 28);
             var uruSteel = MakeSolidMat("#7F8A9A", "#EBF4FF", 132);
             var hairGold = MakeSolidMat("#A87A32", "#E8C472", 34);
             var skinMat = MakeSolidMat("#E6B896", "#FFE0C6", 20);
             var stormCyan = MakeGlowMat("#5CEBFF");
-            var stormWhite = MakeGlowMat("#FFFFFF");
 
-            // Forged Uru-metal Mjolnir texture with chamfered steel edges, Nordic rune borders & glowing Triquetra!
-            var mjolnirTex = RenderTex(256, 256, dc =>
-            {
-                var bg = new LinearGradientBrush(Hex("#6C7685"), Hex("#9BA6B6"), 45);
-                dc.DrawRectangle(bg, null, new Rect(0, 0, 256, 256));
-                var edge = new Pen(new SolidColorBrush(Hex("#39424E")), 12);
-                var hi = new Pen(new SolidColorBrush(Color.FromArgb(140, 240, 248, 255)), 5);
-                var rune = new Pen(new SolidColorBrush(Color.FromArgb(200, 120, 240, 255)), 3.5);
-                dc.DrawRectangle(null, edge, new Rect(14, 14, 228, 228));
-                dc.DrawRectangle(null, hi, new Rect(26, 26, 204, 204));
-                dc.DrawRectangle(null, rune, new Rect(38, 38, 180, 180));
-                // Nordic knotwork / Triquetra center emblem glowing subtly with Odinforce!
-                dc.DrawEllipse(null, rune, new Point(128, 128), 46, 46);
-                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(215, 190, 248, 255)), 4),
-                    Geometry.Parse("M128,84 L168,154 L88,154 Z M128,172 L88,102 L168,102 Z"));
-                // Forged hammered steel pits/wear lines
-                var scratch = new Pen(new SolidColorBrush(Color.FromArgb(50, 255, 255, 255)), 2);
-                dc.DrawLine(scratch, new Point(48, 74), new Point(92, 62));
-                dc.DrawLine(scratch, new Point(160, 186), new Point(210, 174));
-            });
-            var mjolnirMat = MakeMat(mjolnirTex, "#FFFFFF", 148);
-
-            // Leather-wrapped grip texture (diagonal dark brown cords + silver highlights)
-            var gripTex = RenderTex(256, 256, dc =>
-            {
-                dc.DrawRectangle(new SolidColorBrush(Hex("#4A301F")), null, new Rect(0, 0, 256, 256));
-                var seam = new Pen(new SolidColorBrush(Hex("#24150C")), 10);
-                var hi = new Pen(new SolidColorBrush(Color.FromArgb(90, 190, 138, 96)), 5);
-                for (int y = -128; y <= 384; y += 34)
-                {
-                    dc.DrawLine(seam, new Point(0, y), new Point(256, y + 36));
-                    dc.DrawLine(hi, new Point(0, y + 6), new Point(256, y + 42));
-                }
-            });
-            var gripMat = MakeMat(gripTex, "#8E6A4C", 34);
-
-            // Organic gnarled Groot-wood texture for Stormbreaker's curved handle!
-            var barkTex = RenderTex(256, 256, dc =>
-            {
-                dc.DrawRectangle(new SolidColorBrush(Hex("#4E3524")), null, new Rect(0, 0, 256, 256));
-                var dark = new Pen(new SolidColorBrush(Hex("#2B1B11")), 7);
-                var ridge = new Pen(new SolidColorBrush(Hex("#7C5A40")), 5);
-                for (int x = 16; x <= 240; x += 28)
-                {
-                    dc.DrawGeometry(null, dark, Geometry.Parse(string.Format("M{0},0 Q{1},64 {0},128 Q{2},192 {0},256", x, x + 12, x - 12)));
-                    dc.DrawGeometry(null, ridge, Geometry.Parse(string.Format("M{0},0 Q{1},64 {0},128 Q{2},192 {0},256", x + 6, x + 18, x - 6)));
-                }
-            });
-            var barkMat = MakeMat(barkTex, "#9E7858", 24);
-
-            // Brushed forged Uru-steel blade texture with razor-bright electric-blue cutting bevel!
-            var axeBladeTex = RenderTex(256, 256, dc =>
-            {
-                var bg = new LinearGradientBrush(Hex("#4B5564"), Hex("#C8D4E4"), 0);
-                dc.DrawRectangle(bg, null, new Rect(0, 0, 256, 256));
-                var glow = new LinearGradientBrush(Color.FromArgb(0, 92, 235, 255), Color.FromArgb(245, 195, 250, 255), 0);
-                dc.DrawRectangle(glow, null, new Rect(192, 0, 64, 256));
-                var seam = new Pen(new SolidColorBrush(Hex("#28303B")), 4);
-                dc.DrawLine(seam, new Point(156, 0), new Point(156, 256));
-                // Glowing Nordic etched power lines across axe flat
-                var rune = new Pen(new SolidColorBrush(Color.FromArgb(170, 92, 235, 255)), 4);
-                dc.DrawLine(rune, new Point(40, 128), new Point(178, 128));
-                dc.DrawLine(rune, new Point(88, 86), new Point(148, 128));
-                dc.DrawLine(rune, new Point(88, 170), new Point(148, 128));
-            });
-            var axeBladeMat = MakeMat(axeBladeTex, "#FFFFFF", 155);
-
-            // Asgardian chestplate texture with 6 brushed-silver circular discs & glowing lightning cracks
+            // Asgardian chestplate texture with 6 brushed-silver circular discs & glowing lightning veins
             var torsoTex = RenderTex(1024, 1024, dc =>
             {
                 dc.DrawRectangle(new SolidColorBrush(Hex("#1F2532")), null, new Rect(0, 0, 1024, 1024));
@@ -1891,64 +1429,124 @@ namespace MusicDot
             });
             var torsoMat = MakeMat(torsoTex, "#C8D6EA", 88);
 
-            // Crisp sculpted MCU Thor face: warm skin cheeks/forehead/nose clearly distinct from trimmed darker-blonde beard & brows!
+            // Sculpted Viking Thor face texture (clear warm skin, swept hairline, trimmed beard & brows)
             var headTex = RenderTex(512, 512, dc =>
             {
                 dc.DrawRectangle(new SolidColorBrush(Hex("#A87A32")), null, new Rect(0, 0, 512, 512));
-                // Clean sculpted skin face & forehead
                 dc.DrawGeometry(new SolidColorBrush(Hex("#E8B996")), null, Geometry.Parse("M164,132 Q256,104 348,132 L344,322 Q256,410 168,322 Z"));
-                // Swept hairline across top forehead
                 dc.DrawGeometry(new SolidColorBrush(Hex("#9E702B")), null, Geometry.Parse("M150,80 L362,80 L356,158 Q304,134 256,148 Q208,134 156,158 Z"));
-                // Subtle cheekbone & nose bridge shading
                 var cheek = new LinearGradientBrush(Color.FromArgb(65, 130, 74, 48), Color.FromArgb(0, 130, 74, 48), 0);
                 dc.DrawRectangle(cheek, null, new Rect(164, 190, 54, 110));
                 var cheekR = new LinearGradientBrush(Color.FromArgb(0, 130, 74, 48), Color.FromArgb(65, 130, 74, 48), 0);
                 dc.DrawRectangle(cheekR, null, new Rect(294, 190, 54, 110));
                 dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(90, 150, 90, 60)), 8), new Point(256, 206), new Point(256, 286));
-                // Fierce thick angled warrior eyebrows
                 var brow = new Pen(new SolidColorBrush(Hex("#784F1E")), 11) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
                 dc.DrawLine(brow, new Point(190, 196), new Point(242, 214));
                 dc.DrawLine(brow, new Point(322, 196), new Point(270, 214));
-                // Dark eye recess contrast behind glowing lightning eyes
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(140, 26, 48, 68)), null, new Point(216, 228), 22, 14);
                 dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(140, 26, 48, 68)), null, new Point(296, 228), 22, 14);
-                // Distinct trimmed darker-blonde Viking beard hugging jaw (leaves cheeks & stern mouth visible!)
                 var bBrush = new SolidColorBrush(Hex("#845B22"));
                 var bPen = new Pen(new SolidColorBrush(Hex("#5C3D14")), 4);
                 dc.DrawGeometry(bBrush, bPen, Geometry.Parse("M164,284 L196,294 L208,334 Q256,368 304,334 L316,294 L348,284 L336,386 Q256,466 176,386 Z"));
-                // Mustache cleanly framing lips
                 dc.DrawGeometry(new SolidColorBrush(Hex("#9A6E2C")), bPen, Geometry.Parse("M206,304 Q256,282 306,304 Q292,324 256,314 Q220,324 206,304 Z"));
                 dc.DrawLine(new Pen(new SolidColorBrush(Hex("#5E3426")), 6), new Point(234, 326), new Point(278, 326));
-                // Sideburns linking beard into hair
                 dc.DrawRectangle(bBrush, null, new Rect(156, 178, 22, 118));
                 dc.DrawRectangle(bBrush, null, new Rect(334, 178, 22, 118));
             });
             var headMat = MakeMat(headTex, "#F2D8BC", 28);
 
+            // Forged Uru-metal Mjolnir texture (Nordic Triquetra + etched rune borders)
+            var mjolnirTex = RenderTex(256, 256, dc =>
+            {
+                dc.DrawRectangle(new LinearGradientBrush(Hex("#6C7685"), Hex("#9BA6B6"), 45), null, new Rect(0, 0, 256, 256));
+                var edge = new Pen(new SolidColorBrush(Hex("#39424E")), 12);
+                var hi = new Pen(new SolidColorBrush(Color.FromArgb(140, 240, 248, 255)), 5);
+                var rune = new Pen(new SolidColorBrush(Color.FromArgb(200, 120, 240, 255)), 3.5);
+                dc.DrawRectangle(null, edge, new Rect(14, 14, 228, 228));
+                dc.DrawRectangle(null, hi, new Rect(26, 26, 204, 204));
+                dc.DrawRectangle(null, rune, new Rect(38, 38, 180, 180));
+                dc.DrawEllipse(null, rune, new Point(128, 128), 46, 46);
+                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(215, 190, 248, 255)), 4),
+                    Geometry.Parse("M128,84 L168,154 L88,154 Z M128,172 L88,102 L168,102 Z"));
+            });
+            var mjolnirMat = MakeMat(mjolnirTex, "#FFFFFF", 148);
+
+            // Leather-wrapped grip & organic Groot-bark wood textures
+            var gripTex = RenderTex(256, 256, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#4A301F")), null, new Rect(0, 0, 256, 256));
+                var seam = new Pen(new SolidColorBrush(Hex("#24150C")), 10);
+                var hi = new Pen(new SolidColorBrush(Color.FromArgb(90, 190, 138, 96)), 5);
+                for (int y = -128; y <= 384; y += 34) { dc.DrawLine(seam, new Point(0, y), new Point(256, y + 36)); dc.DrawLine(hi, new Point(0, y + 6), new Point(256, y + 42)); }
+            });
+            var gripMat = MakeMat(gripTex, "#8E6A4C", 34);
+
+            var barkTex = RenderTex(256, 256, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#4E3524")), null, new Rect(0, 0, 256, 256));
+                var dark = new Pen(new SolidColorBrush(Hex("#2B1B11")), 7);
+                var ridge = new Pen(new SolidColorBrush(Hex("#7C5A40")), 5);
+                for (int x = 16; x <= 240; x += 28)
+                {
+                    dc.DrawGeometry(null, dark, Geometry.Parse(string.Format("M{0},0 Q{1},64 {0},128 Q{2},192 {0},256", x, x + 12, x - 12)));
+                    dc.DrawGeometry(null, ridge, Geometry.Parse(string.Format("M{0},0 Q{1},64 {0},128 Q{2},192 {0},256", x + 6, x + 18, x - 6)));
+                }
+            });
+            var barkMat = MakeMat(barkTex, "#9E7858", 24);
+
+            var axeBladeTex = RenderTex(256, 256, dc =>
+            {
+                dc.DrawRectangle(new LinearGradientBrush(Hex("#4B5564"), Hex("#C8D4E4"), 0), null, new Rect(0, 0, 256, 256));
+                dc.DrawRectangle(new LinearGradientBrush(Color.FromArgb(0, 92, 235, 255), Color.FromArgb(245, 195, 250, 255), 0), null, new Rect(192, 0, 64, 256));
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#28303B")), 4), new Point(156, 0), new Point(156, 256));
+                var rune = new Pen(new SolidColorBrush(Color.FromArgb(170, 92, 235, 255)), 4);
+                dc.DrawLine(rune, new Point(40, 128), new Point(178, 128));
+                dc.DrawLine(rune, new Point(88, 86), new Point(148, 128));
+                dc.DrawLine(rune, new Point(88, 170), new Point(148, 128));
+            });
+            var axeBladeMat = MakeMat(axeBladeTex, "#FFFFFF", 155);
+
+            // Soft radial glowing Odinforce weapon aura!
+            var auraTex = RenderTex(128, 128, dc =>
+            {
+                var rb = new RadialGradientBrush {
+                    GradientStops = new GradientStopCollection {
+                        new GradientStop(Color.FromArgb(235, 255, 255, 255), 0.0),
+                        new GradientStop(Color.FromArgb(160, 86, 232, 255), 0.35),
+                        new GradientStop(Color.FromArgb(0, 30, 140, 255), 1.0)
+                    }
+                };
+                dc.DrawEllipse(rb, null, new Point(64, 64), 60, 60);
+            });
+            var auraMat = new EmissiveMaterial(auraTex); auraMat.Freeze();
+            var auraQuad = MakeCurvedSheet(2, 2, (u, v) => new Point3D(0, (v - 0.5) * 0.58, (u - 0.5) * 0.58));
+
             var root = new Model3DGroup();
+            root.Children.Add(MakeGroundShadow(0.46, 0.22));
 
-            // ---- Ground shockwave ring on slam / superhero landing! ----
-            var ringScale = new ScaleTransform3D(0.01, 1.0, 0.01);
-            var ringMesh = MakeLathe(new[] { new RingSpec(0.025, 0.56, 0.38), new RingSpec(0.010, 0.62, 0.42) }, 24, false, false);
-            var ringModel = Part(ringMesh, stormCyan);
-            ringModel.Transform = new Transform3DGroup { Children = { ringScale, new TranslateTransform3D(0, 0.01, -0.52) } };
-            root.Children.Add(ringModel);
+            // Dynamic heroic flight wrapper (pitched forward +60° soaring cleanly ABOVE the progress line!)
+            var flyBob = new TranslateTransform3D(0, 0.80, 0.04);
+            var flyPitch = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 62);
+            var flyRoll = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var body = new Model3DGroup();
+            var bodyXf = new Transform3DGroup();
+            bodyXf.Children.Add(new TranslateTransform3D(0, -0.92, 0));
+            bodyXf.Children.Add(new RotateTransform3D(flyPitch));
+            bodyXf.Children.Add(new RotateTransform3D(flyRoll));
+            bodyXf.Children.Add(flyBob);
+            body.Transform = bodyXf;
+            root.Children.Add(body);
 
-            // ---- THOR ----
-            var thorShift = new TranslateTransform3D(0, 0, -0.72);
-            var thorHop = new TranslateTransform3D(0, 0, 0);
-            var thor = new Model3DGroup { Transform = new Transform3DGroup { Children = { thorHop, thorShift } } };
-            root.Children.Add(thor);
-            thor.Children.Add(MakeGroundShadow(0.40, 0.25));
+            // Pelvis + tunic skirt
+            body.Children.Add(Part(MakeEllipsoid(0.212, 0.135, 0.160, 12, 20, 0, 0.88, 0), darkArmor));
+            body.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.92, 0.222, 0.168), new RingSpec(0.70, 0.258, 0.194) }, 22, true, true), darkArmor));
 
-            thor.Children.Add(Part(MakeEllipsoid(0.212, 0.135, 0.160, 12, 20, 0, 0.88, 0), darkArmor));
-            thor.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.92, 0.222, 0.168), new RingSpec(0.70, 0.258, 0.194) }, 22, true, true), darkArmor));
-
+            // Heroic flying trailing legs (one knee bent slightly, one boot stretched back!)
             Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
-            var lThigh = MakePivot(out lThighP, 0.136, 0.88, 0, new Vector3D(1, 0, 0), -20);
-            var rThigh = MakePivot(out rThighP, -0.136, 0.88, 0, new Vector3D(1, 0, 0), 22);
-            var lKnee = MakePivot(out lKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 24);
-            var rKnee = MakePivot(out rKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 18);
+            var lThigh = MakePivot(out lThighP, 0.136, 0.88, 0, new Vector3D(1, 0, 0), -18);
+            var rThigh = MakePivot(out rThighP, -0.136, 0.88, 0, new Vector3D(1, 0, 0), 14);
+            var lKnee = MakePivot(out lKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 34);
+            var rKnee = MakePivot(out rKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 12);
             foreach (var tp in new[] { lThighP, rThighP })
             {
                 tp.Children.Add(Part(MakeEllipsoid(0.108, 0.108, 0.108, 10, 14), darkArmor));
@@ -1958,12 +1556,11 @@ namespace MusicDot
             AddSculptedBoot(lKneeP, 0.46, darkArmor, leatherMat, darkArmor, 1.06, silverPlate, 0.18);
             AddSculptedBoot(rKneeP, 0.46, darkArmor, leatherMat, darkArmor, 1.06, silverPlate, 0.18);
             lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
-            thor.Children.Add(lThighP); thor.Children.Add(rThighP);
+            body.Children.Add(lThighP); body.Children.Add(rThighP);
 
+            // Broad Asgardian torso + billowing crimson war cape!
             Model3DGroup torsoG;
-            var torsoPitch = MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 10);
-            var torsoYaw = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
-            ((Transform3DGroup)torsoG.Transform).Children.Insert(0, new RotateTransform3D(torsoYaw));
+            MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 4);
             torsoG.Children.Add(Part(MakeHeroTorso(1.14, 1.02), torsoMat));
             torsoG.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.10, 0.214, 0.162), new RingSpec(0.02, 0.220, 0.166) }, 22, true, true), leatherMat));
             torsoG.Children.Add(Part(MakeBox(0.095, 0.080, 0.044, 0, 0.06, 0.170), silverPlate));
@@ -1972,236 +1569,110 @@ namespace MusicDot
                 torsoG.Children.Add(Part(MakeEllipsoid(0.150, 0.114, 0.136, 12, 16, sx * 0.34, 0.50, 0.0), chainMail));
                 torsoG.Children.Add(Part(MakeEllipsoid(0.072, 0.072, 0.026, 10, 16, sx * 0.19, 0.48, 0.205), silverPlate));
             }
-
             Model3DGroup capeP;
-            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.14, new Vector3D(1, 0, 0), 40);
-            var capeMesh = MakeCurvedSheet(10, 12, (u, v) =>
+            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.14, new Vector3D(1, 0, 0), 48);
+            var capeMesh = MakeCurvedSheet(12, 14, (u, v) =>
             {
                 double s = u - 0.5;
-                double halfW = 0.26 + 0.38 * Math.Pow(v, 0.72);
+                double halfW = 0.25 + 0.36 * Math.Pow(v, 0.72);
                 double x = s * 2.0 * halfW;
-                double y = -1.24 * v + 0.08 * Math.Cos(s * Math.PI * 2.0) * v;
-                double z = -0.12 * v - 0.38 * Math.Pow(v, 1.30) + 0.07 * Math.Cos(u * 3.0 * Math.PI) * v;
+                double y = -1.04 * v + 0.08 * Math.Cos(s * Math.PI * 2.0) * v;
+                double z = -0.14 * v - 0.42 * Math.Pow(v, 1.28) + 0.08 * Math.Cos(u * 4.0 * Math.PI) * v;
                 return new Point3D(x, y, z);
             });
             capeP.Children.Add(Part(capeMesh, capeOuter, null, capeInner));
             torsoG.Children.Add(capeP);
 
-            // Sculpted Thor head: clean sculpted skin face, subtle flush brows/eyes, swept golden Viking hair (no round chin ball!)
+            // Head pitched back looking fiercely straight ahead into the storm!
             Model3DGroup headG;
-            var headPitch = MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -6);
+            MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -54);
             headG.Children.Add(Part(MakeLimb(0.095, 0.100, 0.114, 0.12, 1.0, 0.5, 14), skinMat));
             headG.Children.Add(Part(MakeSculptedHead(0.98, 0.98, 1.00), headMat));
             headG.Children.Add(Part(MakeBox(0.022, 0.050, 0.020), skinMat, Place(0, 0.192, 0.172)));
-            // Swept-back golden Viking hair (pulled cleanly off the forehead & sides)
             headG.Children.Add(Part(MakeEllipsoid(0.166, 0.098, 0.168, 12, 16, 0, 0.348, -0.042), hairGold));
             headG.Children.Add(Part(MakeEllipsoid(0.068, 0.115, 0.120, 10, 14, 0.128, 0.235, -0.078), hairGold));
             headG.Children.Add(Part(MakeEllipsoid(0.068, 0.115, 0.120, 10, 14, -0.128, 0.235, -0.078), hairGold));
             headG.Children.Add(Part(MakeCone(0.092, 0.066, 0.30, 0, -0.10, 10), hairGold, Place(0, 0.25, -0.145, 152, 0, 0)));
-            // Piercing electric-blue lightning eyes nestled flush inside painted eye recesses!
             headG.Children.Add(Part(MakeBox(0.038, 0.013, 0.014), stormCyan, Place(0.046, 0.222, 0.168, 0, 14, 6)));
             headG.Children.Add(Part(MakeBox(0.038, 0.013, 0.014), stormCyan, Place(-0.046, 0.222, 0.168, 0, -14, -6)));
-            headG.Children.Add(Part(MakeBox(0.022, 0.008, 0.016), stormWhite, Place(0.046, 0.222, 0.171, 0, 14, 6)));
-            headG.Children.Add(Part(MakeBox(0.022, 0.008, 0.016), stormWhite, Place(-0.046, 0.222, 0.171, 0, -14, -6)));
+            headG.Children.Add(Part(MakeBox(0.022, 0.008, 0.016), MakeGlowMat("#FFFFFF"), Place(0.046, 0.222, 0.171, 0, 14, 6)));
+            headG.Children.Add(Part(MakeBox(0.022, 0.008, 0.016), MakeGlowMat("#FFFFFF"), Place(-0.046, 0.222, 0.171, 0, -14, -6)));
             torsoG.Children.Add(headG);
 
-            // ---- LEFT ARM: REALISTIC FORGED MJOLNIR (Beveled rune head, leather grip, pommel & wrist strap!) ----
-            Model3DGroup lArmP, lElbP;
-            var lArm = MakePivot(out lArmP, 0.35, 0.48, 0, new Vector3D(1, 0, 0), -58);
-            var lElb = MakePivot(out lElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -20);
-            lArmP.Children.Add(Part(MakeLimb(0.098, 0.092, 0.076, 0.29, 1.04, 0.36, 16), chainMail));
-            lArmP.Children.Add(Part(MakeEllipsoid(0.070, 0.070, 0.070, 8, 12, 0, -0.29, 0), silverPlate));
-            lElbP.Children.Add(Part(MakeLimb(0.084, 0.080, 0.066, 0.26, 1.04, 0.32, 16), leatherMat));
-            AddFist(lElbP, -0.30, skinMat, 1.04, silverPlate);
-            // Turned leather-wrapped handle with silver banding rings, pommel & dangling wrist strap!
-            lElbP.Children.Add(Part(MakeLimb(0.022, 0.024, 0.020, 0.42, 1.0, 0.5, 12), gripMat, Place(0, -0.30, -0.06, -90, 0, 0)));
-            lElbP.Children.Add(Part(MakeEllipsoid(0.032, 0.032, 0.022, 8, 12, 0, -0.30, -0.07), silverPlate));
-            lElbP.Children.Add(Part(MakeEllipsoid(0.030, 0.030, 0.018, 8, 12, 0, -0.30, 0.25), silverPlate));
-            lElbP.Children.Add(Part(MakeBox(0.014, 0.090, 0.018), leatherMat, Place(0, -0.36, -0.10, 25, 0, 0)));
-            // Beveled chamfered Uru steel hammer head (core + slightly inset end-caps for true forged bevel look!)
-            lElbP.Children.Add(Part(MakeBox(0.168, 0.255, 0.168), mjolnirMat, Place(0, -0.30, 0.36)));
-            lElbP.Children.Add(Part(MakeBox(0.146, 0.285, 0.146), uruSteel, Place(0, -0.30, 0.36)));
-            lElbP.Children.Add(Part(MakeBox(0.140, 0.220, 0.194), mjolnirMat, Place(0, -0.30, 0.36)));
-            // Subtle cyan rim band wrapping the base neck (leaves the glowing Triquetra rune face completely clean!)
-            lElbP.Children.Add(Part(MakeBox(0.172, 0.258, 0.016), stormCyan, Place(0, -0.30, 0.265)));
-            // Painterly alpha-blended plasma lightning beam shooting HORIZONTALLY out of Mjolnir into Doctor Doom!
-            var plasmaBoltTex = RenderTex(256, 96, dc =>
-            {
-                DrawPlasmaBolt(dc, 12, 48, 246, 48, 7.0, 22.0, 303);
-            });
-            var plasmaBoltMat = new EmissiveMaterial(plasmaBoltTex); plasmaBoltMat.Freeze();
-            var plasmaPlane = MakeCurvedSheet(2, 2, (u, v) => new Point3D(0, (v - 0.5) * 0.58, u * 1.48));
-            var hammerBoltScale = new ScaleTransform3D(0.01, 0.01, 0.01);
-            // Rotate +98° around +X so at Mjolnir thrust (lArm ~ -94°), the plasma beam blasts dead-level straight into Doom!
-            var hbWrap = new Model3DGroup { Transform = new Transform3DGroup { Children = { hammerBoltScale, Place(0, -0.44, 0.36, 98, 0, 0) } } };
-            hbWrap.Children.Add(Part(plasmaPlane, plasmaBoltMat, null, plasmaBoltMat));
-            lElbP.Children.Add(hbWrap);
-            // Soft radial glowing plasma impact aura for sky slam
-            var arcTex = RenderTex(128, 128, dc =>
-            {
-                var rb = new RadialGradientBrush
-                {
-                    GradientStops = new GradientStopCollection {
-                        new GradientStop(Color.FromArgb(255, 255, 255, 255), 0.0),
-                        new GradientStop(Color.FromArgb(190, 92, 235, 255), 0.35),
-                        new GradientStop(Color.FromArgb(0, 30, 140, 255), 1.0)
-                    }
-                };
-                dc.DrawEllipse(rb, null, new Point(64, 64), 60, 60);
-            });
-            var arcMat = new EmissiveMaterial(arcTex); arcMat.Freeze();
-            var arcQuad = MakeCurvedSheet(2, 2, (u, v) => new Point3D(0, (v - 0.5) * 0.62, (u - 0.5) * 0.62));
-            var hammerArcScale = new ScaleTransform3D(0.01, 0.01, 0.01);
-            var hammerArc = new Model3DGroup { Transform = new Transform3DGroup { Children = { hammerArcScale, Place(0, -0.32, 0.44) } } };
-            hammerArc.Children.Add(Part(arcQuad, arcMat, null, arcMat));
-            lElbP.Children.Add(hammerArc);
-            lArmP.Children.Add(lElbP);
-            torsoG.Children.Add(lArmP);
-
-            // ---- RIGHT ARM: REALISTIC FORGED STORMBREAKER (Gnarled Groot handle, root collar, curved steel axe + poll!) ----
+            // ---- RIGHT ARM: THRUST FORWARD WITH FORGED MJOLNIR (pulling Thor through the sky!) ----
             Model3DGroup rArmP, rElbP;
-            var rArm = MakePivot(out rArmP, -0.35, 0.48, 0, new Vector3D(1, 0, 0), -110);
-            var rElb = MakePivot(out rElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -20);
+            var rArm = MakePivot(out rArmP, -0.35, 0.48, 0, new Vector3D(1, 0, 0), -148);
+            MakePivot(out rElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -8);
             rArmP.Children.Add(Part(MakeLimb(0.098, 0.092, 0.076, 0.29, 1.04, 0.36, 16), chainMail));
             rArmP.Children.Add(Part(MakeEllipsoid(0.070, 0.070, 0.070, 8, 12, 0, -0.29, 0), silverPlate));
             rElbP.Children.Add(Part(MakeLimb(0.084, 0.080, 0.066, 0.26, 1.04, 0.32, 16), leatherMat));
             AddFist(rElbP, -0.30, skinMat, 1.04, silverPlate);
-            // Organic tapered gnarled Groot wood handle + knotted wood vines binding the axe socket!
-            rElbP.Children.Add(Part(MakeLimb(0.022, 0.032, 0.024, 0.84, 1.06, 0.72, 14), barkMat, Place(0, -0.30, -0.10, -90, 0, 0)));
-            rElbP.Children.Add(Part(MakeEllipsoid(0.044, 0.056, 0.050, 8, 12, 0, -0.30, 0.62), barkMat));
-            rElbP.Children.Add(Part(MakeEllipsoid(0.036, 0.044, 0.040, 8, 10, 0, -0.30, 0.48), barkMat));
-            // Forged Uru axe socket + swept curved bearded blade w/ brushed steel & glowing electric edge!
-            rElbP.Children.Add(Part(MakeBox(0.088, 0.145, 0.125), uruSteel, Place(0, -0.30, 0.62)));
-            rElbP.Children.Add(Part(MakeBox(0.040, 0.220, 0.155), axeBladeMat, Place(0, -0.45, 0.64)));
-            rElbP.Children.Add(Part(MakeCrescent(0.245, 0.118, 0.072, 0.032, 18), axeBladeMat, Place(0, -0.48, 0.68, 0, 90, 180)));
-            rElbP.Children.Add(Part(MakeCrescent(0.252, 0.224, 0.024, 0.018, 18), stormCyan, Place(0, -0.48, 0.69, 0, 90, 180)));
-            // Chamfered octagonal hammer poll on back of axe head
-            rElbP.Children.Add(Part(MakeBox(0.098, 0.120, 0.098), mjolnirMat, Place(0, -0.17, 0.62)));
-            rElbP.Children.Add(Part(MakeBox(0.082, 0.155, 0.082), uruSteel, Place(0, -0.16, 0.62)));
-            // Soft volumetric radial plasma cleave flash
-            var axeFlashScale = new ScaleTransform3D(0.01, 0.01, 0.01);
-            var axeFlash = new Model3DGroup { Transform = new Transform3DGroup { Children = { axeFlashScale, Place(0, -0.48, 0.80) } } };
-            axeFlash.Children.Add(Part(arcQuad, arcMat, null, arcMat));
-            rElbP.Children.Add(axeFlash);
+            // Forged Mjolnir oriented straight forward ahead of Thor's flying fist!
+            rElbP.Children.Add(Part(MakeLimb(0.022, 0.024, 0.020, 0.40, 1.0, 0.5, 12), gripMat, Place(0, -0.30, -0.05, -90, 0, 0)));
+            rElbP.Children.Add(Part(MakeEllipsoid(0.032, 0.032, 0.022, 8, 12, 0, -0.30, -0.06), silverPlate));
+            rElbP.Children.Add(Part(MakeBox(0.014, 0.085, 0.018), leatherMat, Place(0, -0.35, -0.10, 25, 0, 0)));
+            rElbP.Children.Add(Part(MakeBox(0.168, 0.255, 0.168), mjolnirMat, Place(0, -0.30, 0.34)));
+            rElbP.Children.Add(Part(MakeBox(0.146, 0.285, 0.146), uruSteel, Place(0, -0.30, 0.34)));
+            rElbP.Children.Add(Part(MakeBox(0.140, 0.220, 0.194), mjolnirMat, Place(0, -0.30, 0.34)));
+            rElbP.Children.Add(Part(MakeBox(0.172, 0.258, 0.016), stormCyan, Place(0, -0.30, 0.245)));
+            var mAuraScale = new ScaleTransform3D(0.85, 0.85, 0.85);
+            var mAura = new Model3DGroup { Transform = new Transform3DGroup { Children = { mAuraScale, Place(0, -0.30, 0.38) } } };
+            mAura.Children.Add(Part(auraQuad, auraMat, null, auraMat));
+            rElbP.Children.Add(mAura);
             rArmP.Children.Add(rElbP);
             torsoG.Children.Add(rArmP);
-            bodyAddSafe(thor, torsoG);
 
-            // ---- DOCTOR DOOM (front rival!) & ARMORED DOOMBOT (Latverian enforcer behind!) ----
-            ScaleTransform3D doomBlastScale;
-            TranslateTransform3D e1Slide, e1Hop, e2Slide, e2Hop;
-            AxisAngleRotation3D e1Lean, e1Yaw, e1LT, e1LK, e1RT, e1RK, e1RA, e1RE, e1LA, e1LE, e1Head;
-            AxisAngleRotation3D e2Lean, e2Yaw, e2LT, e2LK, e2RT, e2RK, e2RA, e2RE, e2LA, e2LE, e2Head;
-            var enemy1 = MakeDoctorDoom(0.96, out doomBlastScale, out e1Slide, out e1Hop, out e1Lean, out e1Yaw,
-                out e1LT, out e1LK, out e1RT, out e1RK, out e1RA, out e1RE, out e1LA, out e1LE, out e1Head);
-            var enemy2 = MakeRealisticEnemy(true, 0.90, out e2Slide, out e2Hop, out e2Lean, out e2Yaw,
-                out e2LT, out e2LK, out e2RT, out e2RK, out e2RA, out e2RE, out e2LA, out e2LE, out e2Head);
-            ((Transform3DGroup)enemy2.Transform).Children.Add(new TranslateTransform3D(-0.26, 0, 0));
-            root.Children.Add(enemy1);
-            root.Children.Add(enemy2);
+            // ---- LEFT ARM: SWEPT BACK HIGH WITH FORGED STORMBREAKER (clears music line!) ----
+            Model3DGroup lArmP, lElbP;
+            var lArm = MakePivot(out lArmP, 0.35, 0.48, 0, new Vector3D(1, 0, 0), 52);
+            MakePivot(out lElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -46);
+            lArmP.Children.Add(Part(MakeLimb(0.098, 0.092, 0.076, 0.29, 1.04, 0.36, 16), chainMail));
+            lArmP.Children.Add(Part(MakeEllipsoid(0.070, 0.070, 0.070, 8, 12, 0, -0.29, 0), silverPlate));
+            lElbP.Children.Add(Part(MakeLimb(0.084, 0.080, 0.066, 0.26, 1.04, 0.32, 16), leatherMat));
+            AddFist(lElbP, -0.30, skinMat, 1.04, silverPlate);
+            lElbP.Children.Add(Part(MakeLimb(0.022, 0.032, 0.024, 0.84, 1.06, 0.72, 14), barkMat, Place(0, -0.30, -0.10, -90, 0, 0)));
+            lElbP.Children.Add(Part(MakeEllipsoid(0.044, 0.056, 0.050, 8, 12, 0, -0.30, 0.62), barkMat));
+            lElbP.Children.Add(Part(MakeEllipsoid(0.036, 0.044, 0.040, 8, 10, 0, -0.30, 0.48), barkMat));
+            lElbP.Children.Add(Part(MakeBox(0.088, 0.145, 0.125), uruSteel, Place(0, -0.30, 0.62)));
+            lElbP.Children.Add(Part(MakeBox(0.040, 0.220, 0.155), axeBladeMat, Place(0, -0.45, 0.64)));
+            lElbP.Children.Add(Part(MakeCrescent(0.245, 0.118, 0.072, 0.032, 18), axeBladeMat, Place(0, -0.48, 0.68, 0, 90, 180)));
+            lElbP.Children.Add(Part(MakeCrescent(0.252, 0.224, 0.024, 0.018, 18), stormCyan, Place(0, -0.48, 0.69, 0, 90, 180)));
+            lElbP.Children.Add(Part(MakeBox(0.098, 0.120, 0.098), mjolnirMat, Place(0, -0.17, 0.62)));
+            lElbP.Children.Add(Part(MakeBox(0.082, 0.155, 0.082), uruSteel, Place(0, -0.16, 0.62)));
+            var sAuraScale = new ScaleTransform3D(0.55, 0.55, 0.55);
+            var sAura = new Model3DGroup { Transform = new Transform3DGroup { Children = { sAuraScale, Place(0, -0.48, 0.68) } } };
+            sAura.Children.Add(Part(auraQuad, auraMat, null, auraMat));
+            lElbP.Children.Add(sAura);
+            lArmP.Children.Add(lElbP);
+            torsoG.Children.Add(lArmP);
+            body.Children.Add(torsoG);
 
-            // Camera framed cleanly so storm clouds & raised Stormbreaker stay comfortably below the artist line!
-            var hero = WrapViewport("Thor", root, widthPx: 152, heightPx: 44, fovDeg: 40.0, camDist: 10.2, lookY: 0.96, yawDeg: 78, pitchCam: 1.06);
+            var hero = WrapViewport("Thor", root, widthPx: 128, heightPx: 44, fovDeg: 39.0, camDist: 7.4, lookY: 0.86, yawDeg: 64, pitchCam: 1.06);
 
-            // ---- RICH ATMOSPHERIC 2D STORM BACKDROP behind Thor (clouds, sheet-lightning blooms, plasma forked bolts, rain & embers!) ----
-            var stormBg = BuildThorStormLayer(hero, 152, 44);
-            hero.Element.Children.Insert(0, stormBg);
+            // Rich volumetric storm clouds, sheet lightning, forked plasma bolts, rain & sparks BEHIND flying Thor!
+            hero.Element.Children.Insert(0, BuildThorStormLayer(hero, 128, 44));
 
-            // ---- 2100ms 3-Action Focused Fight Cycle (36 keyframes/anim, zero clutter, heavy storm backdrop!) ----
-            //   Action 1 (t~17%, a~1.05): Stormbreaker Heavy Cleave!
-            //   Action 2 (t~50%, a~3.14): Mjolnir Lightning Blast vs. Doctor Doom's Emerald Sorcery!
-            //   Action 3 (t~83%, a~5.24): God-of-Thunder Sky Slam & Ground Shockwave!
-            int ms = 2100; int st = 36;
-            Func<double, double, double, double> pulse = (a, center, width) => {
-                double d = Math.Abs(Math.Atan2(Math.Sin(a - center), Math.Cos(a - center)));
-                return d >= width ? 0.0 : Math.Pow(1.0 - d / width, 1.45);
-            };
-            Func<double, double> fCleave  = a => pulse(a, 1.05, 0.85);
-            Func<double, double> fBlast   = a => pulse(a, 3.14, 0.88);
-            Func<double, double> fSlam    = a => pulse(a, 5.24, 0.85);
+            // Smooth heroic flight animations (bob, bank roll, pitch, cape whip, subtle limbs & pulsing weapon auras!)
+            AddAnim(hero, flyBob, TranslateTransform3D.OffsetYProperty, a => 0.80 + 0.09 * Math.Sin(a), 1500, 0);
+            AddAnim(hero, flyPitch, AxisAngleRotation3D.AngleProperty, a => 62 + 4 * Math.Cos(a), 1500, 0);
+            AddAnim(hero, flyRoll, AxisAngleRotation3D.AngleProperty, a => 6 * Math.Sin(a), 1900, 0);
+            AddAnim(hero, lThigh, AxisAngleRotation3D.AngleProperty, a => -18 + 6 * Math.Sin(a), 1200, 0);
+            AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => 14 - 6 * Math.Sin(a), 1200, 0);
+            AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -148 + 5 * Math.Cos(a), 1400, 0);
+            AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => 52 - 6 * Math.Cos(a), 1400, 0);
+            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 48 + 10 * Math.Sin(a) + 4 * Math.Cos(2 * a), 780, 0);
 
-            // Thor body motion: lunge cleave -> planted blast thrust -> leap slam landing!
-            AddAnim(hero, thorShift, TranslateTransform3D.OffsetZProperty, a => -0.84 + 0.28 * fCleave(a) + 0.14 * fBlast(a) + 0.20 * fSlam(a), ms, 0, st);
-            AddAnim(hero, thorHop, TranslateTransform3D.OffsetYProperty, a => 0.04 * fCleave(a) + 0.10 * fSlam(a), ms, 0, st);
-            AddAnim(hero, torsoPitch, AxisAngleRotation3D.AngleProperty, a => 8 + 16 * fCleave(a) + 6 * fBlast(a) + 20 * fSlam(a), ms, 0, st);
-            AddAnim(hero, torsoYaw, AxisAngleRotation3D.AngleProperty, a => 26 * fCleave(a) - 24 * fBlast(a) + 12 * fSlam(a), ms, 0, st);
-            AddAnim(hero, headPitch, AxisAngleRotation3D.AngleProperty, a => -6 - 6 * fCleave(a) - 8 * fSlam(a), ms, 0, st);
-
-            // Athletic combat stance legwork
-            AddAnim(hero, lThigh, AxisAngleRotation3D.AngleProperty, a => -22 - 22 * fCleave(a) + 10 * fBlast(a) - 28 * fSlam(a), ms, 0, st);
-            AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => 18 + 20 * fCleave(a) - 8 * fBlast(a) + 24 * fSlam(a), ms, 0, st);
-            AddAnim(hero, lKnee, AxisAngleRotation3D.AngleProperty, a => 20 + 18 * fCleave(a) + 32 * fSlam(a), ms, 0, st);
-            AddAnim(hero, rKnee, AxisAngleRotation3D.AngleProperty, a => 16 + 14 * fCleave(a) + 24 * fSlam(a), ms, 0, st);
-
-            // Right arm (Stormbreaker): slashes cleanly forward/down on Cleave & slams on Sky Slam
-            AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -112 + 54 * fCleave(a) - 22 * fBlast(a) + 46 * fSlam(a), ms, 0, st);
-            AddAnim(hero, rElb, AxisAngleRotation3D.AngleProperty, a => -22 + 8 * fCleave(a) - 18 * fBlast(a) + 4 * fSlam(a), ms, 0, st);
-            // Left arm (Mjolnir): aims level straight at Doom on Blast, braces on Cleave & Slam
-            AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => -78 + 16 * fCleave(a) - 16 * fBlast(a) + 22 * fSlam(a), ms, 0, st);
-            AddAnim(hero, lElb, AxisAngleRotation3D.AngleProperty, a => -20 - 12 * fCleave(a) + 12 * fBlast(a) - 10 * fSlam(a), ms, 0, st);
-
-            // Crimson cape whips hard in the raging thunder storm!
-            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 42 + 16 * Math.Sin(3 * a) + 14 * fCleave(a) + 18 * fSlam(a), ms, 0, st);
-
-            // Weapon impact VFX
-            AddAnim(hero, axeFlashScale, ScaleTransform3D.ScaleXProperty, a => 0.01 + 1.30 * fCleave(a), ms, 0, st);
-            AddAnim(hero, axeFlashScale, ScaleTransform3D.ScaleYProperty, a => 0.01 + 1.30 * fCleave(a), ms, 0, st);
-            AddAnim(hero, axeFlashScale, ScaleTransform3D.ScaleZProperty, a => 0.01 + 1.30 * fCleave(a), ms, 0, st);
-
-            AddAnim(hero, hammerArcScale, ScaleTransform3D.ScaleXProperty, a => 0.01 + 1.15 * fSlam(a), ms, 0, st);
-            AddAnim(hero, hammerArcScale, ScaleTransform3D.ScaleYProperty, a => 0.01 + 0.95 * fSlam(a), ms, 0, st);
-            AddAnim(hero, hammerArcScale, ScaleTransform3D.ScaleZProperty, a => 0.01 + 0.95 * fSlam(a), ms, 0, st);
-
-            // Slightly ease horizontal plasma beam width/length & lower right-arm windup slightly so nothing touches AC/DC!
-            AddAnim(hero, hammerBoltScale, ScaleTransform3D.ScaleXProperty, a => 0.01 + 1.05 * fBlast(a), ms, 0, st);
-            AddAnim(hero, hammerBoltScale, ScaleTransform3D.ScaleYProperty, a => 0.01 + 1.05 * fBlast(a), ms, 0, st);
-            AddAnim(hero, hammerBoltScale, ScaleTransform3D.ScaleZProperty, a => 0.01 + 0.96 * fBlast(a), ms, 0, st);
-
-            // Expanding ground shockwave ring on Cleave + Sky Slam!
-            Func<double, double> fRing = a => Math.Max(fCleave(a) * 0.85, fSlam(a) * 1.55);
-            AddAnim(hero, ringScale, ScaleTransform3D.ScaleXProperty, a => 0.01 + fRing(a), ms, 0, st);
-            AddAnim(hero, ringScale, ScaleTransform3D.ScaleZProperty, a => 0.01 + fRing(a), ms, 0, st);
-
-            // ---- DOCTOR DOOM (front rival: fires emerald sorcery on Action 2 -> blasted back on Actions 1 & 3!) ----
-            AddAnim(hero, doomBlastScale, ScaleTransform3D.ScaleXProperty, a => 0.01 + 1.15 * fBlast(a), ms, 0, st);
-            AddAnim(hero, doomBlastScale, ScaleTransform3D.ScaleYProperty, a => 0.01 + 1.15 * fBlast(a), ms, 0, st);
-            AddAnim(hero, doomBlastScale, ScaleTransform3D.ScaleZProperty, a => 0.01 + 1.15 * fBlast(a), ms, 0, st);
-            Func<double, double> e1Hit = a => Math.Max(fCleave(a), fSlam(a) * 0.90);
-            AddAnim(hero, e1Slide, TranslateTransform3D.OffsetZProperty, a => 0.72 + 0.48 * e1Hit(a) + 0.06 * fBlast(a), ms, 0, st);
-            AddAnim(hero, e1Hop, TranslateTransform3D.OffsetYProperty, a => 0.18 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1Lean, AxisAngleRotation3D.AngleProperty, a => -6 * fBlast(a) + 38 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1Yaw, AxisAngleRotation3D.AngleProperty, a => 24 * fCleave(a) - 18 * fBlast(a), ms, 0, st);
-            AddAnim(hero, e1LT, AxisAngleRotation3D.AngleProperty, a => -16 - 32 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1LK, AxisAngleRotation3D.AngleProperty, a => 20 + 42 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1RT, AxisAngleRotation3D.AngleProperty, a => 14 + 22 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1RK, AxisAngleRotation3D.AngleProperty, a => 16 + 28 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1RA, AxisAngleRotation3D.AngleProperty, a => -64 - 24 * fBlast(a) + 52 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1RE, AxisAngleRotation3D.AngleProperty, a => -18 + 14 * fBlast(a) + 14 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1LA, AxisAngleRotation3D.AngleProperty, a => -40 - 32 * fCleave(a) + 38 * e1Hit(a), ms, 0, st);
-            AddAnim(hero, e1LE, AxisAngleRotation3D.AngleProperty, a => -48 - 14 * fCleave(a), ms, 0, st);
-            AddAnim(hero, e1Head, AxisAngleRotation3D.AngleProperty, a => -6 + 20 * e1Hit(a), ms, 0, st);
-
-            // ---- ENEMY 2 (Heavy Doombot Spearman: hit airborne by Thunder Blast & Sky Slam!) ----
-            Func<double, double> e2Hit = a => Math.Max(fBlast(a) * 0.95, fSlam(a));
-            AddAnim(hero, e2Slide, TranslateTransform3D.OffsetZProperty, a => 1.24 + 0.50 * e2Hit(a) + 0.10 * fCleave(a), ms, 0, st);
-            AddAnim(hero, e2Hop, TranslateTransform3D.OffsetYProperty, a => 0.24 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2Lean, AxisAngleRotation3D.AngleProperty, a => 44 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2Yaw, AxisAngleRotation3D.AngleProperty, a => 28 * fBlast(a) - 18 * fSlam(a), ms, 0, st);
-            AddAnim(hero, e2LT, AxisAngleRotation3D.AngleProperty, a => -18 - 36 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2LK, AxisAngleRotation3D.AngleProperty, a => 18 + 48 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2RT, AxisAngleRotation3D.AngleProperty, a => 16 + 26 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2RK, AxisAngleRotation3D.AngleProperty, a => 14 + 32 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2RA, AxisAngleRotation3D.AngleProperty, a => -58 + 64 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2RE, AxisAngleRotation3D.AngleProperty, a => -26 + 18 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2LA, AxisAngleRotation3D.AngleProperty, a => -36 + 52 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2LE, AxisAngleRotation3D.AngleProperty, a => -40 + 20 * e2Hit(a), ms, 0, st);
-            AddAnim(hero, e2Head, AxisAngleRotation3D.AngleProperty, a => -6 + 26 * e2Hit(a), ms, 0, st);
+            Func<double, double> mPulse = a => 0.55 + 0.65 * Math.Pow((1.0 + Math.Sin(a * 2.0)) * 0.5, 2.0);
+            AddAnim(hero, mAuraScale, ScaleTransform3D.ScaleXProperty, mPulse, 1400, 0);
+            AddAnim(hero, mAuraScale, ScaleTransform3D.ScaleYProperty, mPulse, 1400, 0);
+            AddAnim(hero, mAuraScale, ScaleTransform3D.ScaleZProperty, mPulse, 1400, 0);
+            Func<double, double> sPulse = a => 0.36 + 0.44 * Math.Pow((1.0 + Math.Cos(a * 2.0 + 1.1)) * 0.5, 2.0);
+            AddAnim(hero, sAuraScale, ScaleTransform3D.ScaleXProperty, sPulse, 1600, 0);
+            AddAnim(hero, sAuraScale, ScaleTransform3D.ScaleYProperty, sPulse, 1600, 0);
+            AddAnim(hero, sAuraScale, ScaleTransform3D.ScaleZProperty, sPulse, 1600, 0);
 
             return hero;
         }
-
-        static void bodyAddSafe(Model3DGroup parent, Model3DGroup child) { parent.Children.Add(child); }
-
         // Painterly tapered branching plasma lightning bolt (4-pass bloom: outer corona -> cyan aura -> plasma -> hot white core!)
         static void DrawPlasmaBolt(DrawingContext dc, double x0, double y0, double x1, double y1, double baseWidth, double jitter, int seed)
         {
@@ -2269,7 +1740,33 @@ namespace MusicDot
         // Builds the rich volumetric storm-cloud, sheet-lightning, plasma-bolt & wind-rain layer BEHIND Thor!
         static Canvas BuildThorStormLayer(Hero3D hero, double vpW, double vpH)
         {
-            var layer = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, ClipToBounds = true };
+            var fadeMask = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
+                GradientStops = new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.0),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.24),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.72),
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0),
+                }
+            };
+            fadeMask.Freeze();
+            var vMask = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+                GradientStops = new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.0),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.20),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.80),
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0),
+                }
+            };
+            vMask.Freeze();
+            var inner = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, OpacityMask = vMask };
+            var layer = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, ClipToBounds = true, OpacityMask = fadeMask };
+            layer.Children.Add(inner);
             Canvas.SetLeft(layer, -vpW / 2.0);
             Canvas.SetTop(layer, -vpH + 1.0);
 
@@ -2307,7 +1804,7 @@ namespace MusicDot
             var clouds = new System.Windows.Shapes.Rectangle { Width = vpW * 1.15, Height = vpH, Fill = cloudMat };
             var cloudShift = new TranslateTransform(-8, 0);
             clouds.RenderTransform = cloudShift;
-            layer.Children.Add(clouds);
+            inner.Children.Add(clouds);
 
             // 2. Three layered painterly plasma-lightning sheet flashes (wide bloom + tapered forks — ZERO thin sticks!)
             var flashBrushes = new ImageBrush[3];
@@ -2333,7 +1830,7 @@ namespace MusicDot
                 });
                 var fb = bt.Clone();
                 fb.Opacity = idx == 0 ? 0.85 : 0.45;
-                layer.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = fb });
+                inner.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = fb });
                 flashBrushes[i] = fb;
             }
 
@@ -2366,7 +1863,7 @@ namespace MusicDot
             var rainMat = rainBrush.Clone(); rainMat.Opacity = 0.75;
             var rain1 = new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = rainMat };
             var r1t = new TranslateTransform(0, 0); rain1.RenderTransform = r1t;
-            layer.Children.Add(rain1);
+            inner.Children.Add(rain1);
 
             // Bind rich living storm animations directly onto Animatable brushes/transforms!
             int ms = 2100; int st = 36;
@@ -2390,7 +1887,1087 @@ namespace MusicDot
                 BuildMoonKnight(),
                 BuildBatman(),
                 BuildThor(),
+                BuildCaptainAmerica(),
+                BuildScarletWitch(),
+                BuildDoctorStrange(),
+                BuildBlackPanther(),
             };
+        }
+
+        // Solid beveled disc facing +Z with planar UVs (perfect for Cap's shield & spinning 3D mandalas!)
+        static MeshGeometry3D MakeDisc(double radius, double thickness, int segs = 32)
+        {
+            var mesh = new MeshGeometry3D();
+            double hz = thickness * 0.5;
+            // Front (+Z) center + ring
+            mesh.Positions.Add(new Point3D(0, 0, hz));
+            mesh.Normals.Add(new Vector3D(0, 0, 1));
+            mesh.TextureCoordinates.Add(new Point(0.5, 0.5));
+            for (int i = 0; i <= segs; i++)
+            {
+                double a = 2.0 * Math.PI * i / segs;
+                double cx = Math.Cos(a), sy = Math.Sin(a);
+                mesh.Positions.Add(new Point3D(radius * cx, radius * sy, hz));
+                mesh.Normals.Add(new Vector3D(0, 0, 1));
+                mesh.TextureCoordinates.Add(new Point(0.5 + 0.49 * cx, 0.5 - 0.49 * sy));
+            }
+            for (int i = 1; i <= segs; i++)
+            {
+                mesh.TriangleIndices.Add(0); mesh.TriangleIndices.Add(i); mesh.TriangleIndices.Add(i + 1);
+            }
+            // Back (-Z) center + ring (same planar UVs so painted rings read from behind too)
+            int bc = mesh.Positions.Count;
+            mesh.Positions.Add(new Point3D(0, 0, -hz));
+            mesh.Normals.Add(new Vector3D(0, 0, -1));
+            mesh.TextureCoordinates.Add(new Point(0.5, 0.5));
+            for (int i = 0; i <= segs; i++)
+            {
+                double a = 2.0 * Math.PI * i / segs;
+                double cx = Math.Cos(a), sy = Math.Sin(a);
+                mesh.Positions.Add(new Point3D(radius * cx, radius * sy, -hz));
+                mesh.Normals.Add(new Vector3D(0, 0, -1));
+                mesh.TextureCoordinates.Add(new Point(0.5 + 0.49 * cx, 0.5 - 0.49 * sy));
+            }
+            for (int i = 1; i <= segs; i++)
+            {
+                mesh.TriangleIndices.Add(bc); mesh.TriangleIndices.Add(bc + i + 1); mesh.TriangleIndices.Add(bc + i);
+            }
+            // Outer rim band
+            int rb = mesh.Positions.Count;
+            for (int i = 0; i <= segs; i++)
+            {
+                double a = 2.0 * Math.PI * i / segs;
+                double cx = Math.Cos(a), sy = Math.Sin(a);
+                var n = new Vector3D(cx, sy, 0);
+                mesh.Positions.Add(new Point3D(radius * cx, radius * sy, hz));
+                mesh.Normals.Add(n);
+                mesh.TextureCoordinates.Add(new Point((double)i / segs, 0));
+                mesh.Positions.Add(new Point3D(radius * cx, radius * sy, -hz));
+                mesh.Normals.Add(n);
+                mesh.TextureCoordinates.Add(new Point((double)i / segs, 1));
+            }
+            for (int i = 0; i < segs; i++)
+            {
+                int i0 = rb + i * 2;
+                mesh.TriangleIndices.Add(i0); mesh.TriangleIndices.Add(i0 + 1); mesh.TriangleIndices.Add(i0 + 3);
+                mesh.TriangleIndices.Add(i0); mesh.TriangleIndices.Add(i0 + 3); mesh.TriangleIndices.Add(i0 + 2);
+            }
+            mesh.Freeze();
+            return mesh;
+        }
+
+        // Concave brushed-metal concentric ring texture for Captain America's Vibranium shield
+        static ImageBrush MakeStarShieldTex()
+        {
+            return RenderTex(512, 512, dc =>
+            {
+                var c = new Point(256, 256);
+                dc.DrawEllipse(new SolidColorBrush(Hex("#C41A24")), null, c, 256, 256);
+                dc.DrawEllipse(new SolidColorBrush(Hex("#EDF2F8")), null, c, 206, 206);
+                dc.DrawEllipse(new SolidColorBrush(Hex("#C41A24")), null, c, 158, 158);
+                dc.DrawEllipse(new SolidColorBrush(Hex("#19428C")), null, c, 108, 108);
+                // Crisp metallic concentric hairline rings
+                var ringPen = new Pen(new SolidColorBrush(Color.FromArgb(120, 20, 24, 34)), 3);
+                foreach (double r in new[] { 206.0, 158.0, 108.0 })
+                    dc.DrawEllipse(null, ringPen, c, r, r);
+                // Iconic 5-point silver star
+                var star = new PathFigure { IsClosed = true };
+                for (int i = 0; i < 10; i++)
+                {
+                    double ang = -Math.PI * 0.5 + i * Math.PI / 5.0;
+                    double rad = i % 2 == 0 ? 100.0 : 40.0;
+                    var pt = new Point(256 + rad * Math.Cos(ang), 256 + rad * Math.Sin(ang));
+                    if (i == 0) star.StartPoint = pt; else star.Segments.Add(new LineSegment(pt, true));
+                }
+                var sg = new PathGeometry(); sg.Figures.Add(star);
+                dc.DrawGeometry(new LinearGradientBrush(Hex("#FFFFFF"), Hex("#BDC8DA"), 35),
+                    new Pen(new SolidColorBrush(Hex("#8F9EB4")), 2.5), sg);
+                // Subtle diagonal specular metallic sheen
+                var sheen = new LinearGradientBrush
+                {
+                    StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(85, 255, 255, 255), 0.20),
+                        new GradientStop(Color.FromArgb(0, 255, 255, 255), 0.45),
+                        new GradientStop(Color.FromArgb(50, 0, 0, 0), 0.72),
+                        new GradientStop(Color.FromArgb(65, 255, 255, 255), 0.92),
+                    }
+                };
+                dc.DrawEllipse(sheen, null, c, 256, 256);
+            });
+        }
+
+        // Mystic golden-orange Eldritch mandala texture (Doctor Strange shields & sling-ring portals)
+        static ImageBrush MakeEldritchTex(Color innerCol, Color outerCol, int spokes)
+        {
+            return RenderTex(512, 512, dc =>
+            {
+                var c = new Point(256, 256);
+                var halo = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(135, innerCol.R, innerCol.G, innerCol.B), 0.0),
+                        new GradientStop(Color.FromArgb(80, outerCol.R, outerCol.G, outerCol.B), 0.55),
+                        new GradientStop(Color.FromArgb(20, outerCol.R, outerCol.G, outerCol.B), 0.85),
+                        new GradientStop(Color.FromArgb(0, outerCol.R, outerCol.G, outerCol.B), 1.0),
+                    }
+                };
+                dc.DrawEllipse(halo, null, c, 250, 250);
+
+                var glowPen = new Pen(new SolidColorBrush(Color.FromArgb(190, outerCol.R, outerCol.G, outerCol.B)), 18);
+                var midPen = new Pen(new SolidColorBrush(Color.FromArgb(245, innerCol.R, innerCol.G, innerCol.B)), 7);
+                var hotPen = new Pen(new SolidColorBrush(Color.FromArgb(255, 255, 252, 232)), 3.2);
+                foreach (double r in new[] { 218.0, 178.0, 114.0 })
+                {
+                    dc.DrawEllipse(null, glowPen, c, r, r);
+                    dc.DrawEllipse(null, midPen, c, r, r);
+                    dc.DrawEllipse(null, hotPen, c, r, r);
+                }
+                // Interlocking rotated squares (classic Kamar-Taj mandala geometry!)
+                for (int sq = 0; sq < 2; sq++)
+                {
+                    var pf = new PathFigure { IsClosed = true };
+                    double rot = sq * Math.PI * 0.25;
+                    for (int k = 0; k < 4; k++)
+                    {
+                        double a = rot + k * Math.PI * 0.5;
+                        var pt = new Point(256 + 178 * Math.Cos(a), 256 + 178 * Math.Sin(a));
+                        if (k == 0) pf.StartPoint = pt; else pf.Segments.Add(new LineSegment(pt, true));
+                    }
+                    var pg = new PathGeometry(); pg.Figures.Add(pf);
+                    dc.DrawGeometry(null, midPen, pg);
+                    dc.DrawGeometry(null, hotPen, pg);
+                }
+                // Rune ticks around the outer collar ring
+                for (int i = 0; i < spokes; i++)
+                {
+                    double a = 2.0 * Math.PI * i / spokes;
+                    var p1 = new Point(256 + 182 * Math.Cos(a), 256 + 182 * Math.Sin(a));
+                    var p2 = new Point(256 + 214 * Math.Cos(a), 256 + 214 * Math.Sin(a));
+                    dc.DrawLine(midPen, p1, p2);
+                    dc.DrawLine(hotPen, p1, p2);
+                    if (i % 2 == 0)
+                    {
+                        double am = a + Math.PI / spokes;
+                        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(255, 255, 245, 200)), null,
+                            new Point(256 + 198 * Math.Cos(am), 256 + 198 * Math.Sin(am)), 5.5, 5.5);
+                    }
+                }
+                // Radiant core glyph
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(230, 255, 245, 200)), null, c, 24, 24);
+                dc.DrawEllipse(null, hotPen, c, 64, 64);
+            });
+        }
+
+        // Swirling scarlet-magenta Chaos Magic texture for Wanda's hex orbs & rings
+        static ImageBrush MakeHexMagicTex()
+        {
+            return RenderTex(256, 256, dc =>
+            {
+                var c = new Point(128, 128);
+                var rb = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(255, 255, 232, 238), 0.0),
+                        new GradientStop(Color.FromArgb(235, 255, 38, 72), 0.30),
+                        new GradientStop(Color.FromArgb(145, 196, 12, 54), 0.62),
+                        new GradientStop(Color.FromArgb(0, 110, 0, 28), 1.0),
+                    }
+                };
+                dc.DrawEllipse(rb, null, c, 124, 124);
+                // Crisp glowing scarlet hex ring
+                var pf = new PathFigure { IsClosed = true };
+                for (int i = 0; i < 6; i++)
+                {
+                    double a = -Math.PI * 0.5 + i * Math.PI / 3.0;
+                    var pt = new Point(128 + 94 * Math.Cos(a), 128 + 94 * Math.Sin(a));
+                    if (i == 0) pf.StartPoint = pt; else pf.Segments.Add(new LineSegment(pt, true));
+                }
+                var pg = new PathGeometry(); pg.Figures.Add(pf);
+                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(210, 255, 62, 102)), 10), pg);
+                dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(255, 255, 210, 224)), 3.2), pg);
+                dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(220, 255, 110, 138)), 4), c, 64, 64);
+            });
+        }
+
+        // =========================================================================
+        // 6. CAPTAIN AMERICA (Tactical Avengers Suit, Winged Helmet & Vibranium Shield!)
+        // =========================================================================
+        public static Hero3D BuildCaptainAmerica()
+        {
+            var navySuit = MakeSolidMat("#1B3C78", "#8AB4EE", 56);
+            var darkNavy = MakeSolidMat("#122750", "#6892CC", 48);
+            var crimson = MakeSolidMat("#B41E2B", "#F28A8A", 42);
+            var whiteStripe = MakeSolidMat("#E6ECF4", "#FFFFFF", 52);
+            var brownLeather = MakeSolidMat("#5E341E", "#A67658", 38);
+            var silverMat = MakeSolidMat("#D0DAE8", "#FFFFFF", 142);
+            var skinMat = MakeSolidMat("#E6B996", "#FFE0C6", 20);
+            var shieldMat = MakeMat(MakeStarShieldTex(), "#FFFFFF", 155);
+
+            var torsoTex = RenderTex(1024, 1024, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#1B3C78")), null, new Rect(0, 0, 1024, 1024));
+                // Subtle tactical scale/weave chest panel seams
+                var seam = new Pen(new SolidColorBrush(Hex("#0F244A")), 8);
+                dc.DrawGeometry(null, seam, Geometry.Parse("M280,185 L512,315 L744,185 M320,455 L704,455"));
+                // Classic red & white vertical abdominal stripes
+                double[] xs = { 344, 412, 480, 548, 616 };
+                for (int i = 0; i < 5; i++)
+                {
+                    var br = new SolidColorBrush(Hex(i % 2 == 0 ? "#B81E2A" : "#E6ECF4"));
+                    dc.DrawRectangle(br, null, new Rect(xs[i], 500, 68, 360));
+                    dc.DrawRectangle(null, new Pen(new SolidColorBrush(Hex("#10203E")), 4), new Rect(xs[i], 500, 68, 360));
+                }
+                // Cross-chest brown leather harness straps
+                var strap = new Pen(new SolidColorBrush(Hex("#5C321C")), 34);
+                dc.DrawLine(strap, new Point(352, 160), new Point(400, 560));
+                dc.DrawLine(strap, new Point(672, 160), new Point(624, 560));
+                dc.DrawLine(strap, new Point(280, 476), new Point(744, 476));
+                // Iconic silver chest star
+                var pf = new PathFigure { IsClosed = true };
+                for (int i = 0; i < 10; i++)
+                {
+                    double a = -Math.PI * 0.5 + i * Math.PI / 5.0;
+                    double r = i % 2 == 0 ? 86.0 : 34.0;
+                    var pt = new Point(512 + r * Math.Cos(a), 322 + r * Math.Sin(a));
+                    if (i == 0) pf.StartPoint = pt; else pf.Segments.Add(new LineSegment(pt, true));
+                }
+                var pg = new PathGeometry(); pg.Figures.Add(pf);
+                dc.DrawGeometry(new SolidColorBrush(Hex("#E6EEF8")), new Pen(new SolidColorBrush(Hex("#6C7E98")), 4), pg);
+                PaintMuscleShading(dc, 1024, 1024, 58);
+            });
+            var torsoMat = MakeMat(torsoTex, "#98C0F4", 60);
+
+            var headTex = RenderTex(512, 512, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#1B3C78")), null, new Rect(0, 0, 512, 512));
+                // Warm exposed jaw & eyes beneath classic Cap tactical helmet
+                dc.DrawGeometry(new SolidColorBrush(Hex("#E6B996")), new Pen(new SolidColorBrush(Hex("#0F244A")), 5),
+                    Geometry.Parse("M170,224 L342,224 L334,378 Q256,440 178,378 Z"));
+                // Helmet cheek cutouts & brow edge
+                dc.DrawRectangle(new SolidColorBrush(Hex("#1B3C78")), null, new Rect(148, 224, 44, 100));
+                dc.DrawRectangle(new SolidColorBrush(Hex("#1B3C78")), null, new Rect(320, 224, 44, 100));
+                // Determined eyes & brows
+                var brow = new Pen(new SolidColorBrush(Hex("#5C3C24")), 8);
+                dc.DrawLine(brow, new Point(194, 226), new Point(242, 238));
+                dc.DrawLine(brow, new Point(318, 226), new Point(270, 238));
+                dc.DrawEllipse(new SolidColorBrush(Hex("#244468")), null, new Point(218, 246), 14, 10);
+                dc.DrawEllipse(new SolidColorBrush(Hex("#244468")), null, new Point(294, 246), 14, 10);
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#804E3C")), 7), new Point(222, 338), new Point(290, 338));
+                // Crisp white/silver "A" on forehead
+                var aPen = new Pen(new SolidColorBrush(Hex("#EEF4FC")), 14) { LineJoin = PenLineJoin.Round };
+                dc.DrawGeometry(null, aPen, Geometry.Parse("M226,184 L256,110 L286,184 M236,162 L276,162"));
+                // Small silver helmet wings
+                dc.DrawGeometry(new SolidColorBrush(Hex("#DCE6F4")), null, Geometry.Parse("M132,162 L166,144 L162,188 Z"));
+                dc.DrawGeometry(new SolidColorBrush(Hex("#DCE6F4")), null, Geometry.Parse("M380,162 L346,144 L350,188 Z"));
+            });
+            var headMat = MakeMat(headTex, "#9AC0F2", 62);
+
+            var root = new Model3DGroup();
+            root.Children.Add(MakeGroundShadow(0.38, 0.25));
+            var bob = new TranslateTransform3D(0, 0, 0);
+            var body = new Model3DGroup { Transform = bob };
+            root.Children.Add(body);
+
+            body.Children.Add(Part(MakeEllipsoid(0.205, 0.130, 0.156, 12, 20, 0, 0.88, 0), darkNavy));
+
+            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
+            var lThigh = MakePivot(out lThighP, 0.134, 0.88, 0, new Vector3D(1, 0, 0), -10);
+            var rThigh = MakePivot(out rThighP, -0.134, 0.88, 0, new Vector3D(1, 0, 0), 8);
+            var lKnee = MakePivot(out lKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 10);
+            var rKnee = MakePivot(out rKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 6);
+            foreach (var tp in new[] { lThighP, rThighP })
+            {
+                tp.Children.Add(Part(MakeEllipsoid(0.106, 0.106, 0.106, 10, 14), darkNavy));
+                tp.Children.Add(Part(MakeLimb(0.118, 0.108, 0.088, 0.42, 1.05, 0.36, 20), navySuit));
+                tp.Children.Add(Part(MakeEllipsoid(0.084, 0.080, 0.094, 10, 14, 0, -0.41, 0.030), darkNavy));
+            }
+            AddSculptedBoot(lKneeP, 0.46, navySuit, crimson, MakeSolidMat("#4A0E14", "#8A4040", 35), 1.06, crimson, 0.32);
+            AddSculptedBoot(rKneeP, 0.46, navySuit, crimson, MakeSolidMat("#4A0E14", "#8A4040", 35), 1.06, crimson, 0.32);
+            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
+            body.Children.Add(lThighP); body.Children.Add(rThighP);
+
+            Model3DGroup torsoG;
+            var torsoPitch = MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 16);
+            var torsoYawRot = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
+            ((Transform3DGroup)torsoG.Transform).Children.Insert(0, new RotateTransform3D(torsoYawRot));
+            torsoG.Children.Add(Part(MakeHeroTorso(1.10, 1.00), torsoMat));
+            // Leather tactical utility belt + pouches
+            torsoG.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.096, 0.212, 0.160), new RingSpec(0.016, 0.218, 0.166) }, 24, true, true), brownLeather));
+            for (int i = 0; i < 8; i++)
+            {
+                double a = i * Math.PI / 4.0;
+                torsoG.Children.Add(Part(MakeBox(i == 0 ? 0.082 : 0.048, 0.080, 0.046), i == 0 ? silverMat : brownLeather,
+                    Place(0.220 * Math.Sin(a), 0.056, 0.168 * Math.Cos(a), 0, a * 180 / Math.PI, 0)));
+            }
+            // Broad navy shoulder pads with crisp red/white accents
+            foreach (var sx in new[] { 1.0, -1.0 })
+            {
+                torsoG.Children.Add(Part(MakeEllipsoid(0.140, 0.106, 0.128, 12, 16, sx * 0.33, 0.50, 0.0), navySuit));
+                torsoG.Children.Add(Part(MakeBox(0.040, 0.022, 0.110), whiteStripe, Place(sx * 0.34, 0.56, 0)));
+            }
+            // Helmeted head with chin strap
+            Model3DGroup headG;
+            var headPitch = MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -10);
+            headG.Children.Add(Part(MakeLimb(0.092, 0.098, 0.114, 0.12, 1.0, 0.5, 14), navySuit));
+            headG.Children.Add(Part(MakeSculptedHead(0.98, 0.96, 1.00), headMat));
+            headG.Children.Add(Part(MakeBox(0.024, 0.052, 0.024), skinMat, Place(0, 0.194, 0.172)));
+            headG.Children.Add(Part(MakeBox(0.016, 0.130, 0.022), brownLeather, Place(0.118, 0.135, 0.082, 0, 0, 12)));
+            headG.Children.Add(Part(MakeBox(0.016, 0.130, 0.022), brownLeather, Place(-0.118, 0.135, 0.082, 0, 0, -12)));
+            torsoG.Children.Add(headG);
+
+            // Arms (right arm carries the iconic Vibranium Shield facing the viewer!)
+            Model3DGroup lArmP, rArmP, lElbP, rElbP;
+            var lArm = MakePivot(out lArmP, 0.34, 0.48, 0, new Vector3D(1, 0, 0), 12);
+            var rArm = MakePivot(out rArmP, -0.34, 0.48, 0, new Vector3D(1, 0, 0), -46);
+            var lElb = MakePivot(out lElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -68);
+            var rElb = MakePivot(out rElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -58);
+            foreach (var ap in new[] { lArmP, rArmP })
+            {
+                ap.Children.Add(Part(MakeLimb(0.096, 0.090, 0.074, 0.29, 1.04, 0.38, 16), navySuit));
+                ap.Children.Add(Part(MakeEllipsoid(0.068, 0.068, 0.068, 8, 12, 0, -0.29, 0), darkNavy));
+            }
+            lElbP.Children.Add(Part(MakeLimb(0.082, 0.078, 0.064, 0.26, 1.05, 0.32, 16), crimson));
+            AddFist(lElbP, -0.30, crimson, 1.04, whiteStripe);
+            rElbP.Children.Add(Part(MakeLimb(0.082, 0.078, 0.064, 0.26, 1.05, 0.32, 16), crimson));
+            AddFist(rElbP, -0.30, crimson, 1.04, whiteStripe);
+
+            // Iconic Vibranium Shield strapped cleanly to camera-facing right forearm (-X -> faces viewer at yaw=58°!)
+            var shieldTilt = new AxisAngleRotation3D(new Vector3D(0, 1, 0), -72);
+            var shieldSpin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var shieldXf = new Transform3DGroup();
+            shieldXf.Children.Add(new RotateTransform3D(shieldSpin));
+            shieldXf.Children.Add(new RotateTransform3D(shieldTilt));
+            shieldXf.Children.Add(new TranslateTransform3D(-0.14, -0.18, 0.06));
+            var shieldG = new Model3DGroup { Transform = shieldXf };
+            shieldG.Children.Add(Part(MakeDisc(0.42, 0.044, 32), shieldMat));
+            shieldG.Children.Add(Part(MakeDisc(0.435, 0.022, 32), silverMat, Place(0, 0, -0.018)));
+            // Subtle blue-white edge glint ring on outer rim
+            shieldG.Children.Add(Part(MakeBox(0.08, 0.05, 0.05), brownLeather, Place(0, 0, -0.04)));
+            rElbP.Children.Add(shieldG);
+
+            lArmP.Children.Add(lElbP); rArmP.Children.Add(rElbP);
+            torsoG.Children.Add(lArmP); torsoG.Children.Add(rArmP);
+            body.Children.Add(torsoG);
+
+            var hero = WrapViewport("Captain America", root, widthPx: 102, heightPx: 44, fovDeg: 40.0, camDist: 6.3, lookY: 0.88, yawDeg: 58, pitchCam: 1.06);
+            BindWalk(hero, bob, torsoPitch, torsoYawRot, headPitch, lThigh, lKnee, rThigh, rKnee,
+                lArm, lElb, rArm, rElb, stepMs: 490, thighSwing: 40, kneeMax: 78, armSwing: 36,
+                elbowBase: -68, elbowSwing: 22, baseLean: 18, bobAmp: 0.052, twistAmp: 11);
+            // Heroic shield-lead guard/bash rhythm overriding right arm smoothly!
+            AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -54 + 14 * Math.Cos(a), 980, 0);
+            AddAnim(hero, rElb, AxisAngleRotation3D.AngleProperty, a => -62 + 12 * Math.Sin(a), 980, 0);
+            AddAnim(hero, shieldTilt, AxisAngleRotation3D.AngleProperty, a => -68 + 14 * Math.Sin(a), 980, 0);
+            AddAnim(hero, shieldSpin, AxisAngleRotation3D.AngleProperty, a => 6 * Math.Cos(a), 1400, 0);
+            return hero;
+        }
+
+        // =========================================================================
+        // 7. SCARLET WITCH (Wanda Maximoff — Armored Crimson Suit, Crown & Chaos Magic!)
+        // =========================================================================
+        public static Hero3D BuildScarletWitch()
+        {
+            var crimsonSuit = MakeSolidMat("#8E1128", "#FF7890", 52);
+            var darkCrimson = MakeSolidMat("#4E0816", "#D44860", 40);
+            var capeOuter = MakeSolidMat("#A8122E", "#FF6882", 34);
+            var capeInner = MakeSolidMat("#580818", "#B82A44", 22);
+            var blackLeather = MakeSolidMat("#22121A", "#886074", 46);
+            var auburnHair = MakeSolidMat("#6E281B", "#C46E4E", 30);
+            var skinMat = MakeSolidMat("#EBC0A8", "#FFE6D6", 20);
+            var scarletGlow = MakeGlowMat("#FF2858");
+            var hotPinkGlow = MakeGlowMat("#FFD2E0");
+            var hexMat = new EmissiveMaterial(MakeHexMagicTex()); hexMat.Freeze();
+
+            var torsoTex = RenderTex(1024, 1024, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#4E0816")), null, new Rect(0, 0, 1024, 1024));
+                // MCU Wanda armored scarlet corset bodice & glowing ruby energy piping
+                dc.DrawGeometry(new SolidColorBrush(Hex("#8E1128")), new Pen(new SolidColorBrush(Hex("#240309")), 10),
+                    Geometry.Parse("M310,200 L714,200 L668,850 L356,850 Z"));
+                var pipe = new Pen(new SolidColorBrush(Color.FromArgb(225, 255, 64, 104)), 9);
+                dc.DrawGeometry(null, pipe, Geometry.Parse("M340,220 Q512,380 684,220 M382,420 L512,560 L642,420 M402,620 L512,730 L622,620"));
+                // Exposed warm collar bone neckline above corset
+                dc.DrawGeometry(new SolidColorBrush(Hex("#EBC0A8")), null, Geometry.Parse("M380,0 L644,0 L612,188 Q512,248 412,188 Z"));
+                // Subtle ruby-red belt accents
+                dc.DrawRectangle(new SolidColorBrush(Hex("#240C14")), null, new Rect(336, 800, 352, 62));
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#FF3B66")), 7), new Point(350, 830), new Point(674, 830));
+                PaintMuscleShading(dc, 1024, 1024, 42);
+            });
+            var torsoMat = MakeMat(torsoTex, "#FF8096", 62);
+
+            var headTex = RenderTex(512, 512, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#6E281B")), null, new Rect(0, 0, 512, 512));
+                dc.DrawGeometry(new SolidColorBrush(Hex("#EBC0A8")), null, Geometry.Parse("M170,138 Q256,112 342,138 L332,332 Q256,412 180,332 Z"));
+                // Swept auburn hairline
+                dc.DrawGeometry(new SolidColorBrush(Hex("#5C2016")), null, Geometry.Parse("M148,70 L364,70 L356,162 Q304,132 256,144 Q208,132 156,162 Z"));
+                // Sculpted brows & glowing scarlet eye sockets
+                var brow = new Pen(new SolidColorBrush(Hex("#4A1B12")), 8);
+                dc.DrawLine(brow, new Point(192, 198), new Point(242, 212));
+                dc.DrawLine(brow, new Point(320, 198), new Point(270, 212));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(200, 255, 36, 80)), null, new Point(216, 224), 19, 12);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(200, 255, 36, 80)), null, new Point(296, 224), 19, 12);
+                // Soft dark-rose lips & nose hint
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(80, 160, 100, 82)), 6), new Point(256, 214), new Point(256, 280));
+                dc.DrawGeometry(new SolidColorBrush(Hex("#9E283A")), null, Geometry.Parse("M226,320 Q256,308 286,320 Q256,338 226,320 Z"));
+            });
+            var headMat = MakeMat(headTex, "#FFD8D0", 30);
+
+            var root = new Model3DGroup();
+            root.Children.Add(MakeGroundShadow(0.32, 0.18));
+
+            var flyBob = new TranslateTransform3D(0, 0.90, 0);
+            var flyPitch = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 8);
+            var flyRoll = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var body = new Model3DGroup();
+            var bodyXf = new Transform3DGroup();
+            bodyXf.Children.Add(new TranslateTransform3D(0, -0.88, 0));
+            bodyXf.Children.Add(new RotateTransform3D(flyPitch));
+            bodyXf.Children.Add(new RotateTransform3D(flyRoll));
+            bodyXf.Children.Add(flyBob);
+            body.Transform = bodyXf;
+            root.Children.Add(body);
+
+            // Flowing layered crimson battle-coat skirt around hovering legs
+            body.Children.Add(Part(MakeEllipsoid(0.184, 0.118, 0.140, 12, 18, 0, 0.88, 0), darkCrimson));
+            Model3DGroup skirtP;
+            var skirtSwing = MakePivot(out skirtP, 0, 0.90, -0.02, new Vector3D(1, 0, 0), 18);
+            skirtP.Children.Add(Part(MakeCurvedSheet(10, 14, (u, v) =>
+            {
+                double ang = Math.PI * (0.14 + 0.72 * (1.0 - u));
+                double r = 0.19 + 0.30 * Math.Pow(v, 0.85);
+                double x = r * Math.Cos(ang) * 1.12;
+                double z = -r * Math.Sin(ang) * 0.95 - 0.18 * v;
+                double y = -0.82 * v + 0.08 * Math.Sin(u * 4 * Math.PI) * v;
+                return new Point3D(x, y, z);
+            }), capeOuter, null, capeInner));
+            body.Children.Add(skirtP);
+
+            // Graceful hovering bent legs in tall crimson boots
+            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
+            var lThigh = MakePivot(out lThighP, 0.108, 0.86, 0, new Vector3D(1, 0, 0), -14);
+            var rThigh = MakePivot(out rThighP, -0.108, 0.86, 0, new Vector3D(1, 0, 0), 22);
+            var lKnee = MakePivot(out lKneeP, 0, -0.40, 0, new Vector3D(1, 0, 0), 26);
+            var rKnee = MakePivot(out rKneeP, 0, -0.40, 0, new Vector3D(1, 0, 0), 42);
+            foreach (var tp in new[] { lThighP, rThighP })
+            {
+                tp.Children.Add(Part(MakeEllipsoid(0.086, 0.086, 0.086, 10, 12), blackLeather));
+                tp.Children.Add(Part(MakeLimb(0.096, 0.086, 0.068, 0.40, 1.02, 0.36, 18), blackLeather));
+                tp.Children.Add(Part(MakeEllipsoid(0.068, 0.066, 0.072, 8, 12, 0, -0.39, 0.022), darkCrimson));
+            }
+            AddSculptedBoot(lKneeP, 0.45, blackLeather, crimsonSuit, darkCrimson, 0.92, darkCrimson, 0.16);
+            AddSculptedBoot(rKneeP, 0.45, blackLeather, crimsonSuit, darkCrimson, 0.92, darkCrimson, 0.16);
+            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
+            body.Children.Add(lThighP); body.Children.Add(rThighP);
+
+            // Sleek armored bodice torso + billowing Scarlet Witch cape
+            Model3DGroup torsoG;
+            MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), -4);
+            torsoG.Children.Add(Part(MakeHeroTorso(0.92, 0.80), torsoMat));
+            foreach (var sx in new[] { 1.0, -1.0 })
+                torsoG.Children.Add(Part(MakeEllipsoid(0.104, 0.084, 0.098, 10, 14, sx * 0.27, 0.50, 0), crimsonSuit));
+            Model3DGroup capeP;
+            var capeSwing = MakePivot(out capeP, 0, 0.56, -0.12, new Vector3D(1, 0, 0), 34);
+            capeP.Children.Add(Part(MakeCurvedSheet(12, 14, (u, v) =>
+            {
+                double s = u - 0.5;
+                double halfW = 0.22 + 0.48 * Math.Pow(v, 0.72);
+                double x = s * 2.0 * halfW;
+                double y = -1.24 * v + 0.12 * Math.Sin(u * 5 * Math.PI) * Math.Pow(v, 1.5);
+                double z = -0.10 * v - 0.42 * Math.Pow(v, 1.25) + 0.08 * Math.Cos(u * 4 * Math.PI) * v;
+                return new Point3D(x, y, z);
+            }), capeOuter, null, capeInner));
+            torsoG.Children.Add(capeP);
+
+            // Head + flowing auburn hair + ICONIC SCULPTED SCARLET WITCH CROWN/TIARA + glowing red eyes!
+            Model3DGroup headG;
+            MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -6);
+            headG.Children.Add(Part(MakeLimb(0.072, 0.076, 0.090, 0.12, 1.0, 0.5, 14), skinMat));
+            headG.Children.Add(Part(MakeSculptedHead(0.90, 0.94, 0.94), headMat));
+            headG.Children.Add(Part(MakeBox(0.018, 0.044, 0.018), skinMat, Place(0, 0.184, 0.158)));
+            // Flowing wind-swept auburn hair volume
+            headG.Children.Add(Part(MakeEllipsoid(0.156, 0.104, 0.154, 12, 16, 0, 0.335, -0.042), auburnHair));
+            headG.Children.Add(Part(MakeEllipsoid(0.072, 0.180, 0.118, 10, 14, 0.126, 0.185, -0.068), auburnHair));
+            headG.Children.Add(Part(MakeEllipsoid(0.072, 0.180, 0.118, 10, 14, -0.126, 0.185, -0.068), auburnHair));
+            headG.Children.Add(Part(MakeCone(0.145, 0.098, 0.44, 0, -0.16, 12), auburnHair, Place(0, 0.25, -0.135, 148, 0, 0)));
+            // Iconic Scarlet Witch horned M-crown tiara!
+            headG.Children.Add(Part(MakeBox(0.022, 0.120, 0.024), darkCrimson, Place(0.056, 0.355, 0.146, -12, 14, -18)));
+            headG.Children.Add(Part(MakeBox(0.022, 0.120, 0.024), darkCrimson, Place(-0.056, 0.355, 0.146, -12, -14, 18)));
+            headG.Children.Add(Part(MakeBox(0.050, 0.024, 0.022), scarletGlow, Place(0.032, 0.296, 0.160, 0, 10, -24)));
+            headG.Children.Add(Part(MakeBox(0.050, 0.024, 0.022), scarletGlow, Place(-0.032, 0.296, 0.160, 0, -10, 24)));
+            headG.Children.Add(Part(MakeCone(0.018, 0.018, 0.115, 0, -0.02, 8), crimsonSuit, Place(0.076, 0.365, 0.134, -8, 0, -18)));
+            headG.Children.Add(Part(MakeCone(0.018, 0.018, 0.115, 0, -0.02, 8), crimsonSuit, Place(-0.076, 0.365, 0.134, -8, 0, 18)));
+            headG.Children.Add(Part(MakeBox(0.165, 0.024, 0.020), crimsonSuit, Place(0, 0.296, 0.156)));
+            // Fierce glowing scarlet eyes
+            headG.Children.Add(Part(MakeBox(0.032, 0.013, 0.014), scarletGlow, Place(0.042, 0.214, 0.156, 0, 14, 8)));
+            headG.Children.Add(Part(MakeBox(0.032, 0.013, 0.014), scarletGlow, Place(-0.042, 0.214, 0.156, 0, -14, -8)));
+            headG.Children.Add(Part(MakeBox(0.018, 0.008, 0.016), hotPinkGlow, Place(0.042, 0.214, 0.158, 0, 14, 8)));
+            headG.Children.Add(Part(MakeBox(0.018, 0.008, 0.016), hotPinkGlow, Place(-0.042, 0.214, 0.158, 0, -14, -8)));
+            torsoG.Children.Add(headG);
+
+            // Casting arms + floating spinning 3D Chaos Magic hex orbs & rings!
+            Model3DGroup rArmP, rElbP, lArmP, lElbP;
+            var rArm = MakePivot(out rArmP, -0.28, 0.46, 0, new Vector3D(1, 0, 0), -82);
+            var rElb = MakePivot(out rElbP, 0, -0.27, 0, new Vector3D(1, 0, 0), -28);
+            var lArm = MakePivot(out lArmP, 0.28, 0.46, 0, new Vector3D(1, 0, 0), -58);
+            var lElb = MakePivot(out lElbP, 0, -0.27, 0, new Vector3D(1, 0, 0), -38);
+            foreach (var ap in new[] { lArmP, rArmP })
+            {
+                ap.Children.Add(Part(MakeLimb(0.074, 0.068, 0.056, 0.27, 1.02, 0.38, 14), crimsonSuit));
+                ap.Children.Add(Part(MakeEllipsoid(0.054, 0.054, 0.054, 8, 12, 0, -0.27, 0), blackLeather));
+            }
+            foreach (var ep in new[] { rElbP, lElbP })
+            {
+                ep.Children.Add(Part(MakeLimb(0.064, 0.060, 0.048, 0.24, 1.02, 0.32, 14), darkCrimson));
+                ep.Children.Add(Part(MakeEllipsoid(0.046, 0.054, 0.046, 8, 12, 0, -0.28, 0.01), skinMat));
+            }
+            // Right hand Chaos Hex spinning ring + pulsing ruby sphere (spins IN its tilted plane so it never goes edge-on!)
+            var rOrbScale = new ScaleTransform3D(1, 1, 1);
+            var rHexSpin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var rRingXf = new Transform3DGroup();
+            rRingXf.Children.Add(new RotateTransform3D(rHexSpin));
+            rRingXf.Children.Add(Place(0, 0, 0, 0, -58, 0));
+            var rMagic = new Model3DGroup { Transform = new Transform3DGroup { Children = { rOrbScale, Place(-0.02, -0.34, 0.14) } } };
+            rMagic.Children.Add(Part(MakeDisc(0.28, 0.012, 24), hexMat, rRingXf));
+            rMagic.Children.Add(Part(MakeEllipsoid(0.088, 0.088, 0.088, 10, 14), scarletGlow));
+            rMagic.Children.Add(Part(MakeEllipsoid(0.046, 0.046, 0.046, 8, 10), hotPinkGlow));
+            rElbP.Children.Add(rMagic);
+
+            // Left hand Chaos Hex spinning ring + ruby sphere
+            var lOrbScale = new ScaleTransform3D(0.85, 0.85, 0.85);
+            var lHexSpin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var lRingXf = new Transform3DGroup();
+            lRingXf.Children.Add(new RotateTransform3D(lHexSpin));
+            lRingXf.Children.Add(Place(0, 0, 0, 0, -52, 0));
+            var lMagic = new Model3DGroup { Transform = new Transform3DGroup { Children = { lOrbScale, Place(0.04, -0.33, 0.14) } } };
+            lMagic.Children.Add(Part(MakeDisc(0.23, 0.012, 24), hexMat, lRingXf));
+            lMagic.Children.Add(Part(MakeEllipsoid(0.072, 0.072, 0.072, 10, 12), scarletGlow));
+            lElbP.Children.Add(lMagic);
+
+            rArmP.Children.Add(rElbP); lArmP.Children.Add(lElbP);
+            torsoG.Children.Add(rArmP); torsoG.Children.Add(lArmP);
+            body.Children.Add(torsoG);
+
+            var hero = WrapViewport("Scarlet Witch", root, widthPx: 120, heightPx: 44, fovDeg: 39.0, camDist: 7.4, lookY: 0.96, yawDeg: 58, pitchCam: 1.12);
+            hero.Element.Children.Insert(0, BuildWandaMagicLayer(hero, 120, 44));
+
+            AddAnim(hero, flyBob, TranslateTransform3D.OffsetYProperty, a => 0.90 + 0.08 * Math.Sin(a), 1800, 0);
+            AddAnim(hero, flyPitch, AxisAngleRotation3D.AngleProperty, a => 8 + 4 * Math.Cos(a), 1800, 0);
+            AddAnim(hero, flyRoll, AxisAngleRotation3D.AngleProperty, a => 5 * Math.Sin(a), 2200, 0);
+            AddAnim(hero, lThigh, AxisAngleRotation3D.AngleProperty, a => -14 + 7 * Math.Sin(a), 1800, 0);
+            AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => 22 - 7 * Math.Sin(a), 1800, 0);
+            AddAnim(hero, lKnee, AxisAngleRotation3D.AngleProperty, a => 26 + 8 * Math.Cos(a), 1800, 0);
+            AddAnim(hero, rKnee, AxisAngleRotation3D.AngleProperty, a => 42 - 8 * Math.Cos(a), 1800, 0);
+            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 34 + 10 * Math.Sin(a) + 4 * Math.Cos(2 * a), 980, 0);
+            AddAnim(hero, skirtSwing, AxisAngleRotation3D.AngleProperty, a => 18 + 8 * Math.Sin(a), 1100, 0.5);
+            // Graceful weaving spellcasting arms
+            AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -82 + 16 * Math.Sin(a), 1500, 0);
+            AddAnim(hero, rElb, AxisAngleRotation3D.AngleProperty, a => -28 + 14 * Math.Cos(a), 1500, 0);
+            AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => -58 - 16 * Math.Sin(a), 1500, Math.PI * 0.4);
+            AddAnim(hero, lElb, AxisAngleRotation3D.AngleProperty, a => -38 + 12 * Math.Cos(a), 1500, Math.PI * 0.4);
+            // Spinning pulsing Chaos Magic hex orbs
+            AddAnim(hero, rHexSpin, AxisAngleRotation3D.AngleProperty, a => a * 180.0 / Math.PI, 1600, 0, 24);
+            AddAnim(hero, lHexSpin, AxisAngleRotation3D.AngleProperty, a => -a * 180.0 / Math.PI, 1400, 0, 24);
+            Func<double, double> rP = a => 0.78 + 0.36 * Math.Sin(a * 2);
+            AddAnim(hero, rOrbScale, ScaleTransform3D.ScaleXProperty, rP, 1400, 0);
+            AddAnim(hero, rOrbScale, ScaleTransform3D.ScaleYProperty, rP, 1400, 0);
+            AddAnim(hero, rOrbScale, ScaleTransform3D.ScaleZProperty, rP, 1400, 0);
+            Func<double, double> lP = a => 0.70 + 0.32 * Math.Cos(a * 2);
+            AddAnim(hero, lOrbScale, ScaleTransform3D.ScaleXProperty, lP, 1400, 0);
+            AddAnim(hero, lOrbScale, ScaleTransform3D.ScaleYProperty, lP, 1400, 0);
+            AddAnim(hero, lOrbScale, ScaleTransform3D.ScaleZProperty, lP, 1400, 0);
+            return hero;
+        }
+
+        // Rich swirling scarlet Chaos Magic aura & floating hex rings behind Scarlet Witch
+        static Canvas BuildWandaMagicLayer(Hero3D hero, double vpW, double vpH)
+        {
+            var layer = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, ClipToBounds = true };
+            Canvas.SetLeft(layer, -vpW / 2.0);
+            Canvas.SetTop(layer, -vpH + 1.0);
+
+            var mist = RenderTex(320, 128, dc =>
+            {
+                var bg = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(165, 255, 32, 76), 0.0),
+                        new GradientStop(Color.FromArgb(95, 180, 10, 48), 0.50),
+                        new GradientStop(Color.FromArgb(0, 80, 0, 22), 1.0),
+                    }
+                };
+                dc.DrawEllipse(bg, null, new Point(158, 66), 116, 56);
+                // Floating ruby energy embers
+                var rng = new Random(404);
+                for (int i = 0; i < 20; i++)
+                {
+                    double ex = 60 + rng.NextDouble() * 195;
+                    double ey = 16 + rng.NextDouble() * 98;
+                    double er = 2.0 + rng.NextDouble() * 3.8;
+                    var eb = new RadialGradientBrush
+                    {
+                        GradientStops = new GradientStopCollection
+                        {
+                            new GradientStop(Color.FromArgb(245, 255, 210, 225), 0.0),
+                            new GradientStop(Color.FromArgb(0, 255, 24, 68), 1.0),
+                        }
+                    };
+                    dc.DrawEllipse(eb, null, new Point(ex, ey), er, er);
+                }
+            }).Clone();
+            layer.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = mist });
+
+            var ringBrush = MakeHexMagicTex().Clone();
+            ringBrush.Opacity = 0.72;
+            var ring = new System.Windows.Shapes.Rectangle { Width = 38, Height = 38, Fill = ringBrush };
+            var ringRot = new RotateTransform(0, 19, 19);
+            ring.RenderTransform = ringRot;
+            Canvas.SetLeft(ring, vpW * 0.34);
+            Canvas.SetTop(ring, 3);
+            layer.Children.Add(ring);
+
+            AddAnim(hero, mist, Brush.OpacityProperty, a => 0.62 + 0.36 * Math.Sin(a * 2), 1800, 0, 24);
+            AddAnim(hero, ringBrush, Brush.OpacityProperty, a => 0.48 + 0.44 * Math.Cos(a * 2), 1600, 0, 24);
+            AddAnim(hero, ringRot, RotateTransform.AngleProperty, a => a * 180.0 / Math.PI, 2600, 0, 24);
+            return layer;
+        }
+
+        // =========================================================================
+        // 8. DOCTOR STRANGE (Cloak of Levitation, Eye of Agamotto & Eldritch Mandalas!)
+        // =========================================================================
+        public static Hero3D BuildDoctorStrange()
+        {
+            var navyTunic = MakeSolidMat("#1A355E", "#7CA2D8", 44);
+            var slateTrim = MakeSolidMat("#2D5288", "#9EC0EE", 40);
+            var cloakRed = MakeSolidMat("#B01A24", "#FF7676", 34);
+            var cloakDark = MakeSolidMat("#6E0E14", "#B84040", 22);
+            var brownLeather = MakeSolidMat("#4E301D", "#9C7052", 36);
+            var goldTrim = MakeSolidMat("#E6BA48", "#FFF2A8", 125);
+            var skinMat = MakeSolidMat("#E6B996", "#FFE0C6", 20);
+            var timeGreen = MakeGlowMat("#42FF8A");
+            var hairDark = MakeSolidMat("#262228", "#6C6A76", 32);
+            var hairSilver = MakeSolidMat("#D8E2F0", "#FFFFFF", 56);
+            var eldritchMat = new EmissiveMaterial(MakeEldritchTex(Color.FromRgb(255, 200, 68), Color.FromRgb(255, 112, 16), 16));
+            eldritchMat.Freeze();
+            var eldritchRing2 = new EmissiveMaterial(MakeEldritchTex(Color.FromRgb(255, 232, 128), Color.FromRgb(255, 138, 28), 12));
+            eldritchRing2.Freeze();
+
+            var torsoTex = RenderTex(1024, 1024, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#1A355E")), null, new Rect(0, 0, 1024, 1024));
+                // Diagonal layered Kamar-Taj mystic robe folds
+                var fold = new Pen(new SolidColorBrush(Hex("#0E203C")), 16);
+                var hi = new Pen(new SolidColorBrush(Hex("#355C94")), 8);
+                dc.DrawLine(fold, new Point(260, 140), new Point(660, 820));
+                dc.DrawLine(hi, new Point(276, 140), new Point(676, 820));
+                dc.DrawLine(fold, new Point(764, 140), new Point(360, 820));
+                // Slate sash layers & gold clasp outline
+                dc.DrawRectangle(new SolidColorBrush(Hex("#284B7D")), null, new Rect(320, 690, 384, 140));
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#102442")), 8), new Point(320, 760), new Point(704, 760));
+                // Gold Eye of Agamotto chain
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#E6BA48")), 10), new Point(400, 120), new Point(512, 310));
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#E6BA48")), 10), new Point(624, 120), new Point(512, 310));
+                PaintMuscleShading(dc, 1024, 1024, 48);
+            });
+            var torsoMat = MakeMat(torsoTex, "#8AB0E0", 48);
+
+            var headTex = RenderTex(512, 512, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#E6B996")), null, new Rect(0, 0, 512, 512));
+                // Swept dark hair with signature silver temple streaks
+                dc.DrawGeometry(new SolidColorBrush(Hex("#262228")), null, Geometry.Parse("M148,70 L364,70 L358,166 Q304,132 256,144 Q208,132 154,166 Z"));
+                dc.DrawRectangle(new SolidColorBrush(Hex("#DCE4F0")), null, new Rect(150, 142, 30, 86));
+                dc.DrawRectangle(new SolidColorBrush(Hex("#DCE4F0")), null, new Rect(332, 142, 30, 86));
+                // Sharp arched brows & focused dark eyes
+                var brow = new Pen(new SolidColorBrush(Hex("#221E24")), 9);
+                dc.DrawLine(brow, new Point(192, 196), new Point(242, 210));
+                dc.DrawLine(brow, new Point(320, 196), new Point(270, 210));
+                dc.DrawEllipse(new SolidColorBrush(Hex("#223244")), null, new Point(216, 224), 15, 10);
+                dc.DrawEllipse(new SolidColorBrush(Hex("#223244")), null, new Point(296, 224), 15, 10);
+                // Signature crisp Doctor Strange mustache & sculpted goatee
+                var beard = new SolidColorBrush(Hex("#241F26"));
+                dc.DrawGeometry(beard, null, Geometry.Parse("M204,308 Q256,286 308,308 Q296,324 256,314 Q216,324 204,308 Z"));
+                dc.DrawGeometry(beard, null, Geometry.Parse("M212,334 Q256,342 300,334 L286,400 Q256,422 226,400 Z"));
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#7A4A3A")), 6), new Point(232, 326), new Point(280, 326));
+            });
+            var headMat = MakeMat(headTex, "#F4DBC6", 28);
+
+            var root = new Model3DGroup();
+            root.Children.Add(MakeGroundShadow(0.36, 0.20));
+
+            var flyBob = new TranslateTransform3D(0, 0.92, 0);
+            var flyPitch = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 6);
+            var body = new Model3DGroup();
+            var bodyXf = new Transform3DGroup();
+            bodyXf.Children.Add(new TranslateTransform3D(0, -0.88, 0));
+            bodyXf.Children.Add(new RotateTransform3D(flyPitch));
+            bodyXf.Children.Add(flyBob);
+            body.Transform = bodyXf;
+            root.Children.Add(body);
+
+            // Flowing layered navy robe skirt & brown belt tabard
+            body.Children.Add(Part(MakeEllipsoid(0.198, 0.125, 0.148, 12, 18, 0, 0.88, 0), navyTunic));
+            body.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.92, 0.214, 0.162), new RingSpec(0.56, 0.278, 0.210) }, 22, true, true), slateTrim));
+            body.Children.Add(Part(MakeBox(0.115, 0.44, 0.030), brownLeather, Place(0, 0.66, 0.184)));
+
+            // Hovering mystic bent legs
+            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
+            var lThigh = MakePivot(out lThighP, 0.120, 0.86, 0, new Vector3D(1, 0, 0), -10);
+            var rThigh = MakePivot(out rThighP, -0.120, 0.86, 0, new Vector3D(1, 0, 0), -34);
+            var lKnee = MakePivot(out lKneeP, 0, -0.40, 0, new Vector3D(1, 0, 0), 20);
+            var rKnee = MakePivot(out rKneeP, 0, -0.40, 0, new Vector3D(1, 0, 0), 54);
+            foreach (var tp in new[] { lThighP, rThighP })
+            {
+                tp.Children.Add(Part(MakeEllipsoid(0.094, 0.094, 0.094, 10, 12), navyTunic));
+                tp.Children.Add(Part(MakeLimb(0.106, 0.098, 0.080, 0.40, 1.04, 0.36, 18), navyTunic));
+                tp.Children.Add(Part(MakeEllipsoid(0.076, 0.072, 0.082, 8, 12, 0, -0.39, 0.024), navyTunic));
+            }
+            AddSculptedBoot(lKneeP, 0.45, navyTunic, brownLeather, MakeSolidMat("#2A180D", "#644430", 30), 1.02, brownLeather, 0.24);
+            AddSculptedBoot(rKneeP, 0.45, navyTunic, brownLeather, MakeSolidMat("#2A180D", "#644430", 30), 1.02, brownLeather, 0.24);
+            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
+            body.Children.Add(lThighP); body.Children.Add(rThighP);
+
+            Model3DGroup torsoG;
+            MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 2);
+            torsoG.Children.Add(Part(MakeHeroTorso(1.04, 0.96), torsoMat));
+            torsoG.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.094, 0.210, 0.160), new RingSpec(0.018, 0.216, 0.164) }, 22, true, true), brownLeather));
+            // Eye of Agamotto medallion with glowing emerald Time Stone!
+            torsoG.Children.Add(Part(MakeEllipsoid(0.068, 0.052, 0.026, 10, 16, 0, 0.36, 0.218), goldTrim));
+            var eyeScale = new ScaleTransform3D(1, 1, 1);
+            var eyeG = new Model3DGroup { Transform = new Transform3DGroup { Children = { eyeScale, Place(0, 0.36, 0.238) } } };
+            eyeG.Children.Add(Part(MakeEllipsoid(0.032, 0.024, 0.016, 8, 12), timeGreen));
+            torsoG.Children.Add(eyeG);
+
+            // ICONIC HIGH-COLLARED CLOAK OF LEVITATION!
+            Model3DGroup capeP;
+            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.13, new Vector3D(1, 0, 0), 30);
+            capeP.Children.Add(Part(MakeCurvedSheet(12, 14, (u, v) =>
+            {
+                double s = u - 0.5;
+                double halfW = 0.28 + 0.50 * Math.Pow(v, 0.72);
+                double x = s * 2.0 * halfW;
+                double y = -1.30 * v + 0.10 * Math.Cos(s * 2.0 * Math.PI) * v;
+                double z = -0.12 * v - 0.44 * Math.Pow(v, 1.24) + 0.08 * Math.Cos(u * 4.0 * Math.PI) * v;
+                return new Point3D(x, y, z);
+            }), cloakRed, null, cloakDark));
+            torsoG.Children.Add(capeP);
+            // High standing crimson collar wrapping behind neck & framing jaw
+            torsoG.Children.Add(Part(MakeCurvedSheet(6, 14, (u, v) =>
+            {
+                double ang = Math.PI * (0.10 + 0.80 * (1.0 - u));
+                double r = 0.22 + 0.09 * v;
+                double x = r * Math.Cos(ang) * 1.15;
+                double z = -r * Math.Sin(ang) * 0.90 + 0.04;
+                double y = 0.56 + 0.28 * v + 0.05 * Math.Sin(u * Math.PI) * v;
+                return new Point3D(x, y, z);
+            }), cloakRed, null, cloakDark));
+            torsoG.Children.Add(Part(MakeBox(0.068, 0.032, 0.028), goldTrim, Place(0.18, 0.56, 0.14, 0, 35, 0)));
+            torsoG.Children.Add(Part(MakeBox(0.068, 0.032, 0.028), goldTrim, Place(-0.18, 0.56, 0.14, 0, -35, 0)));
+
+            // Head with swept dark hair & silver temple wings
+            Model3DGroup headG;
+            MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -4);
+            headG.Children.Add(Part(MakeLimb(0.088, 0.092, 0.108, 0.12, 1.0, 0.5, 14), skinMat));
+            headG.Children.Add(Part(MakeSculptedHead(0.95, 0.98, 0.98), headMat));
+            headG.Children.Add(Part(MakeBox(0.022, 0.048, 0.020), skinMat, Place(0, 0.194, 0.168)));
+            headG.Children.Add(Part(MakeEllipsoid(0.160, 0.094, 0.162, 10, 14, 0, 0.344, -0.040), hairDark));
+            headG.Children.Add(Part(MakeEllipsoid(0.036, 0.068, 0.086, 8, 12, 0.142, 0.244, -0.042), hairSilver));
+            headG.Children.Add(Part(MakeEllipsoid(0.036, 0.068, 0.086, 8, 12, -0.142, 0.244, -0.042), hairSilver));
+            torsoG.Children.Add(headG);
+
+            // Arms performing Eldritch Arts: RIGHT hand projects spinning golden mandala clear of his face!
+            Model3DGroup rArmP, rElbP, lArmP, lElbP;
+            var rArm = MakePivot(out rArmP, -0.33, 0.48, 0, new Vector3D(1, 0, 0), -52);
+            var rElb = MakePivot(out rElbP, 0, -0.28, 0, new Vector3D(1, 0, 0), -26);
+            var lArm = MakePivot(out lArmP, 0.33, 0.48, 0, new Vector3D(1, 0, 0), -38);
+            var lElb = MakePivot(out lElbP, 0, -0.28, 0, new Vector3D(1, 0, 0), -54);
+            foreach (var ap in new[] { lArmP, rArmP })
+            {
+                ap.Children.Add(Part(MakeLimb(0.086, 0.080, 0.068, 0.28, 1.04, 0.38, 14), navyTunic));
+                ap.Children.Add(Part(MakeEllipsoid(0.062, 0.062, 0.062, 8, 12, 0, -0.28, 0), slateTrim));
+            }
+            foreach (var ep in new[] { rElbP, lElbP })
+            {
+                ep.Children.Add(Part(MakeLimb(0.074, 0.070, 0.056, 0.25, 1.04, 0.32, 14), navyTunic));
+                ep.Children.Add(Part(MakeBox(0.095, 0.028, 0.095), brownLeather, Place(0, -0.20, 0)));
+                ep.Children.Add(Part(MakeEllipsoid(0.052, 0.060, 0.050, 8, 12, 0, -0.29, 0.01), skinMat));
+            }
+            // Big camera-facing golden Eldritch Mandala shield held forward & clear of his face (spins in-plane!)
+            var rSpin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var rDiscXf = new Transform3DGroup();
+            rDiscXf.Children.Add(new RotateTransform3D(rSpin));
+            rDiscXf.Children.Add(Place(0, 0, 0, 0, -56, 0));
+            var rMandala = new Model3DGroup { Transform = Place(-0.08, -0.36, 0.24) };
+            rMandala.Children.Add(Part(MakeDisc(0.35, 0.010, 32), eldritchMat, rDiscXf));
+            rElbP.Children.Add(rMandala);
+            // Secondary counter-spinning Eldritch ring on left hand (spins in-plane!)
+            var lSpin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var lDiscXf = new Transform3DGroup();
+            lDiscXf.Children.Add(new RotateTransform3D(lSpin));
+            lDiscXf.Children.Add(Place(0, 0, 0, 0, -48, 0));
+            var lMandala = new Model3DGroup { Transform = Place(0.06, -0.33, 0.20) };
+            lMandala.Children.Add(Part(MakeDisc(0.25, 0.010, 28), eldritchRing2, lDiscXf));
+            lElbP.Children.Add(lMandala);
+
+            rArmP.Children.Add(rElbP); lArmP.Children.Add(lElbP);
+            torsoG.Children.Add(rArmP); torsoG.Children.Add(lArmP);
+            body.Children.Add(torsoG);
+
+            var hero = WrapViewport("Doctor Strange", root, widthPx: 124, heightPx: 44, fovDeg: 39.0, camDist: 7.4, lookY: 0.96, yawDeg: 58, pitchCam: 1.12);
+            hero.Element.Children.Insert(0, BuildStrangePortalLayer(hero, 124, 44));
+
+            AddAnim(hero, flyBob, TranslateTransform3D.OffsetYProperty, a => 0.92 + 0.07 * Math.Sin(a), 2000, 0);
+            AddAnim(hero, flyPitch, AxisAngleRotation3D.AngleProperty, a => 6 + 3 * Math.Cos(a), 2000, 0);
+            AddAnim(hero, lThigh, AxisAngleRotation3D.AngleProperty, a => -10 + 5 * Math.Sin(a), 2000, 0);
+            AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => -34 - 5 * Math.Sin(a), 2000, 0);
+            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 34 + 10 * Math.Sin(a) + 4 * Math.Cos(2 * a), 1080, 0);
+            AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -52 + 8 * Math.Sin(a), 1700, 0);
+            AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => -38 - 10 * Math.Sin(a), 1700, 0.7);
+            AddAnim(hero, rSpin, AxisAngleRotation3D.AngleProperty, a => a * 180.0 / Math.PI, 2400, 0, 24);
+            AddAnim(hero, lSpin, AxisAngleRotation3D.AngleProperty, a => -a * 180.0 / Math.PI, 1800, 0, 24);
+            Func<double, double> ePulse = a => 0.85 + 0.35 * Math.Pow((1 + Math.Sin(a * 2)) * 0.5, 2);
+            AddAnim(hero, eyeScale, ScaleTransform3D.ScaleXProperty, ePulse, 1800, 0);
+            AddAnim(hero, eyeScale, ScaleTransform3D.ScaleYProperty, ePulse, 1800, 0);
+            return hero;
+        }
+
+        // Golden Kamar-Taj sling-ring portal & fiery amber sparks behind Doctor Strange
+        static Canvas BuildStrangePortalLayer(Hero3D hero, double vpW, double vpH)
+        {
+            var layer = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, ClipToBounds = true };
+            Canvas.SetLeft(layer, -vpW / 2.0);
+            Canvas.SetTop(layer, -vpH + 1.0);
+
+            var glow = RenderTex(320, 128, dc =>
+            {
+                var bg = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(145, 255, 168, 36), 0.0),
+                        new GradientStop(Color.FromArgb(65, 255, 96, 12), 0.55),
+                        new GradientStop(Color.FromArgb(0, 140, 40, 0), 1.0),
+                    }
+                };
+                dc.DrawEllipse(bg, null, new Point(150, 64), 106, 54);
+                var rng = new Random(808);
+                for (int i = 0; i < 22; i++)
+                {
+                    double sx = 52 + rng.NextDouble() * 204;
+                    double sy = 14 + rng.NextDouble() * 100;
+                    double sr = 1.6 + rng.NextDouble() * 3.0;
+                    var sb = new RadialGradientBrush
+                    {
+                        GradientStops = new GradientStopCollection
+                        {
+                            new GradientStop(Color.FromArgb(245, 255, 245, 190), 0.0),
+                            new GradientStop(Color.FromArgb(0, 255, 120, 10), 1.0),
+                        }
+                    };
+                    dc.DrawEllipse(sb, null, new Point(sx, sy), sr, sr);
+                }
+            }).Clone();
+            layer.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = glow });
+
+            var pBrush = MakeEldritchTex(Color.FromRgb(255, 206, 72), Color.FromRgb(255, 110, 10), 18).Clone();
+            pBrush.Opacity = 0.80;
+            var portal = new System.Windows.Shapes.Rectangle { Width = 42, Height = 42, Fill = pBrush };
+            var pRot = new RotateTransform(0, 21, 21);
+            portal.RenderTransform = pRot;
+            Canvas.SetLeft(portal, vpW * 0.25);
+            Canvas.SetTop(portal, 1);
+            layer.Children.Add(portal);
+
+            AddAnim(hero, glow, Brush.OpacityProperty, a => 0.60 + 0.34 * Math.Sin(a * 2), 2000, 0, 24);
+            AddAnim(hero, pBrush, Brush.OpacityProperty, a => 0.56 + 0.38 * Math.Cos(a * 2), 1800, 0, 24);
+            AddAnim(hero, pRot, RotateTransform.AngleProperty, a => a * 180.0 / Math.PI, 3200, 0, 24);
+            return layer;
+        }
+
+        // =========================================================================
+        // 9. BLACK PANTHER (Vibranium Weave Suit, Silver Claws & Purple Kinetic Pulse!)
+        // =========================================================================
+        public static Hero3D BuildBlackPanther()
+        {
+            var obsidian = MakeSolidMat("#1A1D28", "#9AA8C8", 88);
+            var suitDark = MakeSolidMat("#11131C", "#7886A6", 72);
+            var silverMat = MakeSolidMat("#DCE6F4", "#FFFFFF", 150);
+            var violetGlow = MakeGlowMat("#BC5CFF");
+            var violetHot = MakeGlowMat("#F0D4FF");
+
+            var torsoTex = RenderTex(1024, 1024, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#171A26")), null, new Rect(0, 0, 1024, 1024));
+                var seam = new Pen(new SolidColorBrush(Hex("#343C54")), 8);
+                var glow = new Pen(new SolidColorBrush(Color.FromArgb(220, 188, 92, 255)), 9);
+                dc.DrawGeometry(null, seam, Geometry.Parse("M320,210 L512,350 L704,210 M375,465 L649,465 M395,605 L629,605 M410,740 L614,740 M512,350 L512,835"));
+                // Glowing Wakandan kinetic vibranium veins radiating from chest
+                dc.DrawGeometry(null, glow, Geometry.Parse("M360,295 L512,420 L664,295 M382,535 L512,615 L642,535 M448,228 L512,332 L576,228"));
+                // Silver claw necklace arc along upper chest
+                var neck = new Pen(new SolidColorBrush(Hex("#DCE6F4")), 14);
+                dc.DrawGeometry(null, neck, Geometry.Parse("M324,185 Q512,312 700,185"));
+                for (int i = -4; i <= 4; i++)
+                {
+                    double x = 512 + i * 38;
+                    double y = 248 - Math.Abs(i) * 11;
+                    dc.DrawGeometry(new SolidColorBrush(Hex("#EDF4FF")), null,
+                        Geometry.Parse(string.Format("M{0},{1} L{2},{3} L{4},{1} Z", x - 9, y, x, y + 48, x + 9)));
+                }
+                PaintMuscleShading(dc, 1024, 1024, 62);
+            });
+            var torsoMat = MakeMat(torsoTex, "#B8A8E8", 92);
+
+            var headTex = RenderTex(512, 512, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#141722")), null, new Rect(0, 0, 512, 512));
+                var sil = new Pen(new SolidColorBrush(Hex("#909EC0")), 6);
+                var purp = new Pen(new SolidColorBrush(Color.FromArgb(190, 188, 92, 255)), 4.5);
+                dc.DrawGeometry(null, sil, Geometry.Parse("M192,164 L256,228 L320,164 M200,268 L256,312 L312,268 M256,120 L256,385"));
+                dc.DrawGeometry(null, purp, Geometry.Parse("M170,192 L256,248 L342,192"));
+                // Sleek fierce glowing eyes
+                dc.DrawGeometry(new SolidColorBrush(Hex("#F0D4FF")), new Pen(new SolidColorBrush(Hex("#BC5CFF")), 3),
+                    Geometry.Parse("M188,214 L244,234 L194,238 Z"));
+                dc.DrawGeometry(new SolidColorBrush(Hex("#F0D4FF")), new Pen(new SolidColorBrush(Hex("#BC5CFF")), 3),
+                    Geometry.Parse("M324,214 L268,234 L318,238 Z"));
+            });
+            var headMat = MakeMat(headTex, "#B0C0E0", 96);
+
+            var root = new Model3DGroup();
+            root.Children.Add(MakeGroundShadow(0.36, 0.24));
+            var bob = new TranslateTransform3D(0, 0, 0);
+            var body = new Model3DGroup { Transform = bob };
+            root.Children.Add(body);
+
+            body.Children.Add(Part(MakeEllipsoid(0.200, 0.128, 0.150, 12, 18, 0, 0.88, 0), obsidian));
+
+            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
+            var lThigh = MakePivot(out lThighP, 0.132, 0.88, 0, new Vector3D(1, 0, 0), -12);
+            var rThigh = MakePivot(out rThighP, -0.132, 0.88, 0, new Vector3D(1, 0, 0), 10);
+            var lKnee = MakePivot(out lKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 14);
+            var rKnee = MakePivot(out rKneeP, 0, -0.42, 0, new Vector3D(1, 0, 0), 8);
+            foreach (var tp in new[] { lThighP, rThighP })
+            {
+                tp.Children.Add(Part(MakeEllipsoid(0.104, 0.104, 0.104, 10, 12), suitDark));
+                tp.Children.Add(Part(MakeLimb(0.116, 0.106, 0.086, 0.42, 1.05, 0.36, 18), obsidian));
+                tp.Children.Add(Part(MakeBox(0.018, 0.220, 0.022), violetGlow, Place(0, -0.22, 0.106)));
+                tp.Children.Add(Part(MakeEllipsoid(0.082, 0.078, 0.090, 8, 12, 0, -0.41, 0.028), suitDark));
+            }
+            AddSculptedBoot(lKneeP, 0.46, obsidian, suitDark, silverMat, 1.02, silverMat, 0.28);
+            AddSculptedBoot(rKneeP, 0.46, obsidian, suitDark, silverMat, 1.02, silverMat, 0.28);
+            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
+            body.Children.Add(lThighP); body.Children.Add(rThighP);
+
+            Model3DGroup torsoG;
+            var torsoPitch = MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 26);
+            var torsoYawRot = new AxisAngleRotation3D(new Vector3D(0, 1, 0), 0);
+            ((Transform3DGroup)torsoG.Transform).Children.Insert(0, new RotateTransform3D(torsoYawRot));
+            torsoG.Children.Add(Part(MakeHeroTorso(1.08, 0.96), torsoMat));
+            foreach (var sx in new[] { 1.0, -1.0 })
+                torsoG.Children.Add(Part(MakeEllipsoid(0.136, 0.102, 0.124, 10, 14, sx * 0.32, 0.50, 0), obsidian));
+
+            // Panther mask with pointed triangular cat ears & sleek nose ridge
+            Model3DGroup headG;
+            var headPitch = MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -18);
+            headG.Children.Add(Part(MakeLimb(0.090, 0.096, 0.112, 0.12, 1.0, 0.5, 14), suitDark));
+            headG.Children.Add(Part(MakeSculptedHead(0.96, 0.96, 1.02), headMat));
+            headG.Children.Add(Part(MakeCone(0.036, 0.044, 0.115, 0.012, -0.025, 10), obsidian, Place(0.112, 0.338, -0.012, 0, 0, -24)));
+            headG.Children.Add(Part(MakeCone(0.036, 0.044, 0.115, -0.012, -0.025, 10), obsidian, Place(-0.112, 0.338, -0.012, 0, 0, 24)));
+            torsoG.Children.Add(headG);
+
+            // Sleek clawed arms pumping forward in aggressive feline sprint
+            Model3DGroup lArmP, rArmP, lElbP, rElbP;
+            var lArm = MakePivot(out lArmP, 0.33, 0.48, 0, new Vector3D(1, 0, 0), 12);
+            var rArm = MakePivot(out rArmP, -0.33, 0.48, 0, new Vector3D(1, 0, 0), -14);
+            var lElb = MakePivot(out lElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -72);
+            var rElb = MakePivot(out rElbP, 0, -0.29, 0, new Vector3D(1, 0, 0), -72);
+            foreach (var ap in new[] { lArmP, rArmP })
+            {
+                ap.Children.Add(Part(MakeLimb(0.094, 0.088, 0.072, 0.29, 1.04, 0.38, 16), obsidian));
+                ap.Children.Add(Part(MakeEllipsoid(0.066, 0.066, 0.066, 8, 12, 0, -0.29, 0), suitDark));
+            }
+            foreach (var ep in new[] { lElbP, rElbP })
+            {
+                ep.Children.Add(Part(MakeLimb(0.080, 0.076, 0.062, 0.26, 1.04, 0.32, 16), suitDark));
+                ep.Children.Add(Part(MakeBox(0.016, 0.170, 0.018), violetGlow, Place(0, -0.14, 0.074)));
+                AddFist(ep, -0.30, obsidian, 1.02, violetHot);
+                // Three gleaming silver vibranium claws extended from knuckles!
+                foreach (double cx in new[] { -0.032, 0.0, 0.032 })
+                    ep.Children.Add(Part(MakeCone(0.012, 0.010, 0.118, 0, 0.02, 8), silverMat, Place(cx, -0.36, 0.04, -135, 0, 0)));
+            }
+            lArmP.Children.Add(lElbP); rArmP.Children.Add(rElbP);
+            torsoG.Children.Add(lArmP); torsoG.Children.Add(rArmP);
+            body.Children.Add(torsoG);
+
+            var hero = WrapViewport("Black Panther", root, widthPx: 102, heightPx: 44, fovDeg: 40.0, camDist: 6.5, lookY: 0.86, yawDeg: 58, pitchCam: 1.04);
+            hero.Element.Children.Insert(0, BuildPantherPulseLayer(hero, 102, 44));
+            BindWalk(hero, bob, torsoPitch, torsoYawRot, headPitch, lThigh, lKnee, rThigh, rKnee,
+                lArm, lElb, rArm, rElb, stepMs: 430, thighSwing: 46, kneeMax: 88, armSwing: 50,
+                elbowBase: -76, elbowSwing: 28, baseLean: 26, bobAmp: 0.062, twistAmp: 15);
+            return hero;
+        }
+
+        // Atmospheric swirling violet vibranium kinetic mist, shockwave arcs & sparks behind sprinting Black Panther
+        static Canvas BuildPantherPulseLayer(Hero3D hero, double vpW, double vpH)
+        {
+            var mask = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
+                GradientStops = new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.0),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.25),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.85),
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0),
+                }
+            };
+            mask.Freeze();
+            var layer = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, ClipToBounds = true, OpacityMask = mask };
+            Canvas.SetLeft(layer, -vpW / 2.0);
+            Canvas.SetTop(layer, -vpH + 1.0);
+
+            var pulse = RenderTex(256, 128, dc =>
+            {
+                var bg = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(165, 198, 92, 255), 0.0),
+                        new GradientStop(Color.FromArgb(95, 134, 30, 224), 0.45),
+                        new GradientStop(Color.FromArgb(0, 50, 0, 110), 1.0),
+                    }
+                };
+                dc.DrawEllipse(bg, null, new Point(128, 68), 96, 54);
+                // Delicate translucent kinetic shockwave ripples + drifting violet energy motes (no thick straight bars!)
+                var rng = new Random(612);
+                for (int i = 0; i < 3; i++)
+                {
+                    double cx = 112 - i * 18;
+                    var ripple = new Pen(new SolidColorBrush(Color.FromArgb((byte)(155 - i * 42), 218, 146, 255)), 2.8 - i * 0.6);
+                    dc.DrawEllipse(null, ripple, new Point(cx, 66), 36 + i * 24, 28 + i * 14);
+                }
+                for (int i = 0; i < 24; i++)
+                {
+                    double sx = 24 + rng.NextDouble() * 192;
+                    double sy = 16 + rng.NextDouble() * 98;
+                    double sr = 1.6 + rng.NextDouble() * 3.2;
+                    var sb = new RadialGradientBrush
+                    {
+                        GradientStops = new GradientStopCollection
+                        {
+                            new GradientStop(Color.FromArgb(245, 240, 210, 255), 0.0),
+                            new GradientStop(Color.FromArgb(0, 176, 56, 255), 1.0),
+                        }
+                    };
+                    dc.DrawEllipse(sb, null, new Point(sx, sy), sr, sr);
+                }
+            }).Clone();
+            layer.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = pulse });
+            AddAnim(hero, pulse, Brush.OpacityProperty, a => 0.42 + 0.54 * Math.Pow((1 + Math.Sin(a * 2.0)) * 0.5, 2.0), 1200, 0, 24);
+            return layer;
         }
     }
 }

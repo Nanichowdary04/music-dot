@@ -1,4 +1,4 @@
-# Music Dot: a tiny dot at the top of the screen. It opens into the player on the home screen, or when clicked, and shrinks back when you work in a window.
+﻿# Music Dot: a tiny dot at the top of the screen. It opens into the player on the home screen, or when clicked, and shrinks back when you work in a window.
 
 # ---- Change these to taste ----
 $DotSize = 18
@@ -308,7 +308,7 @@ catch {
     }
 }
 
-# 3D articulated characters (Iron Man, Spider-Man, Moon Knight, Batman) compiled & cached next to this script.
+# 3D articulated characters (Iron Man, Spider-Man, Moon Knight, Batman, Thor, Captain America, Scarlet Witch, Doctor Strange, Black Panther) compiled & cached next to this script.
 $h3dSrc = Join-Path $PSScriptRoot 'Heroes3D.cs'
 $h3dDll = Join-Path $PSScriptRoot 'Heroes3D.dll'
 if (Test-Path -LiteralPath $h3dSrc) {
@@ -819,6 +819,60 @@ function New-HeroOverlay($name) {
             $bolt = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M3,-29 L-6,-14 L1,-14 L-5,-1 L10,-17 L2,-17 L9,-29 Z' Fill='#E8FCFF' Stroke='#4CE8FF' StrokeThickness='1'/>")
             $null = $burst.Children.Add($bolt)
         }
+        'Captain*' {
+            # Patriotic red/white/blue slipstream ribbons + vibranium star-ring burst on seek!
+            $r = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M-14,-21 L-52,-21' Stroke='#88EF4444' StrokeThickness='1.2' StrokeEndLineCap='Round'/>")
+            $w = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M-18,-15 L-58,-15' Stroke='#88F8FAFC' StrokeThickness='1.1' StrokeEndLineCap='Round'/>")
+            $b = [Windows.Markup.XamlReader]::Parse("<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='M-12,-9 L-46,-9' Stroke='#883B82F6' StrokeThickness='1.2' StrokeEndLineCap='Round'/>")
+            $null = $trail.Children.Add($r); $null = $trail.Children.Add($w); $null = $trail.Children.Add($b)
+            $shield = [Windows.Markup.XamlReader]::Parse("<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='22' Height='22' Canvas.Left='-11' Canvas.Top='-25'><Ellipse Stroke='#EF4444' StrokeThickness='2.6'/><Ellipse Margin='3' Stroke='#F8FAFC' StrokeThickness='2.2'/><Ellipse Margin='6' Fill='#1D4ED8'/><Path Data='M11,7 L12.2,10.2 L15.5,10.2 L12.8,12.1 L13.8,15.3 L11,13.4 L8.2,15.3 L9.2,12.1 L6.5,10.2 L9.8,10.2 Z' Fill='#FFFFFF'/></Grid>")
+            $null = $burst.Children.Add($shield)
+        }
+        'Scarlet*' {
+            # Drifting crimson Chaos Magic sparks + glowing ruby hexagon burst on seek!
+            foreach ($i in 0..4) {
+                $dot = [Windows.Markup.XamlReader]::Parse("<Ellipse xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='3.6' Height='3.6' Fill='#FF4772' Opacity='0'/>")
+                $dt = New-Object Windows.Media.TranslateTransform
+                $dot.RenderTransform = $dt
+                $null = $trail.Children.Add($dot)
+                $late = 2 * [Math]::PI * $i / 5
+                $moves += @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::XProperty; Run = New-Run { param($a) -12 - 9 * $a }.GetNewClosure() 1500 $late },
+                          @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::YProperty; Run = New-Run { param($a) -18 + 5 * [Math]::Sin($a * 2 + $i) }.GetNewClosure() 1500 $late },
+                          @{ Move = $dot; Property = [Windows.UIElement]::OpacityProperty; Run = New-Run { param($a) 0.85 * [Math]::Sin($a / 2) }.GetNewClosure() 1500 $late }
+            }
+            $hex = [Windows.Markup.XamlReader]::Parse("<Polygon xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Points='0,-27 11,-20 11,-8 0,-1 -11,-8 -11,-20' Stroke='#FF3366' StrokeThickness='2' Fill='#40FF1E56'/>")
+            $null = $burst.Children.Add($hex)
+        }
+        'Doctor*' {
+            # Drifting golden Eldritch embers + spinning mandala burst on seek!
+            foreach ($i in 0..4) {
+                $dot = [Windows.Markup.XamlReader]::Parse("<Ellipse xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='3' Height='3' Fill='#FFD060' Opacity='0'/>")
+                $dt = New-Object Windows.Media.TranslateTransform
+                $dot.RenderTransform = $dt
+                $null = $trail.Children.Add($dot)
+                $late = 2 * [Math]::PI * $i / 5
+                $moves += @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::XProperty; Run = New-Run { param($a) -14 - 8 * $a }.GetNewClosure() 1700 $late },
+                          @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::YProperty; Run = New-Run { param($a) -16 - 2 * $a + 4 * [Math]::Cos($a * 2 + $i) }.GetNewClosure() 1700 $late },
+                          @{ Move = $dot; Property = [Windows.UIElement]::OpacityProperty; Run = New-Run { param($a) 0.85 * [Math]::Sin($a / 2) }.GetNewClosure() 1700 $late }
+            }
+            $mandala = [Windows.Markup.XamlReader]::Parse("<Grid xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='24' Height='24' Canvas.Left='-12' Canvas.Top='-26'><Ellipse Stroke='#FBBF24' StrokeThickness='1.8'/><Rectangle Margin='4' Stroke='#FDE68A' StrokeThickness='1.2'/><Rectangle Margin='4' Stroke='#F59E0B' StrokeThickness='1.2' RenderTransformOrigin='0.5,0.5'><Rectangle.RenderTransform><RotateTransform Angle='45'/></Rectangle.RenderTransform></Rectangle></Grid>")
+            $null = $burst.Children.Add($mandala)
+        }
+        'Black*' {
+            # Violet kinetic energy sparks + purple vibranium shockwave burst on seek!
+            foreach ($i in 0..3) {
+                $dot = [Windows.Markup.XamlReader]::Parse("<Ellipse xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='3.2' Height='3.2' Fill='#C084FC' Opacity='0'/>")
+                $dt = New-Object Windows.Media.TranslateTransform
+                $dot.RenderTransform = $dt
+                $null = $trail.Children.Add($dot)
+                $late = 2 * [Math]::PI * $i / 4
+                $moves += @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::XProperty; Run = New-Run { param($a) -10 - 10 * $a }.GetNewClosure() 1100 $late },
+                          @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::YProperty; Run = New-Run { param($a) -14 + 4 * [Math]::Sin($a * 2 + $i) }.GetNewClosure() 1100 $late },
+                          @{ Move = $dot; Property = [Windows.UIElement]::OpacityProperty; Run = New-Run { param($a) 0.82 * [Math]::Sin($a / 2) }.GetNewClosure() 1100 $late }
+            }
+            $wave = [Windows.Markup.XamlReader]::Parse("<Ellipse xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='22' Height='22' Stroke='#C084FC' StrokeThickness='2.4' Fill='#309333EA' Canvas.Left='-11' Canvas.Top='-25'/>")
+            $null = $burst.Children.Add($wave)
+        }
     }
     $bs = New-Object Windows.Media.ScaleTransform(0.5, 0.5, 0, -14)
     $burst.RenderTransform = $bs
@@ -851,7 +905,11 @@ function Trigger-SeekBurst {
 $autoMood = $true
 function Get-MoodHero($key) {
     $k = "$key".ToLowerInvariant()
-    if ($heroes.Count -ge 5 -and $k -match 'thor|thunder|storm|lightning|viking|valhalla|hammer|axe|asgard|odin|epic|battle|warrior|beast|revenge|immigrant|god') { return 4 } # Thor
+    if ($heroes.Count -ge 9 -and $k -match 'panther|wakanda|vibranium|pray for me|all the stars|claw|jungle|king|royal|purple|savage|hunt|beast') { return 8 } # Black Panther
+    if ($heroes.Count -ge 8 -and $k -match 'strange|doctor|magic|spell|portal|time|mystic|sorcerer|multiverse|mind|cosmos|galaxy|gold|wizard|mirror') { return 7 } # Doctor Strange
+    if ($heroes.Count -ge 7 -and $k -match 'wanda|scarlet|witch|hex|chaos|crimson|ruby|red|curse|wicked|venom|toxic|darkness|fever|spellbound|madness') { return 6 } # Scarlet Witch
+    if ($heroes.Count -ge 6 -and $k -match 'captain|america|shield|soldier|freedom|anthem|flag|heroic|brave|honor|march|star spangled|avenger|assemble|glory') { return 5 } # Captain America
+    if ($heroes.Count -ge 5 -and $k -match 'thor|thunder|storm|lightning|viking|valhalla|hammer|axe|asgard|odin|epic|battle|warrior|revenge|immigrant|god') { return 4 } # Thor
     if ($k -match 'dark|night|shadow|batman|gotham|vengeance|noir|rock|rage|black|way|bruce|heavy|demon|hell|blood') { return 3 } # Batman
     if ($k -match 'moon|midnight|love|dream|slow|sad|alone|chill|lofi|sleep|rain|ghost|soul|calm|knight|empty|soft|tear|broken') { return 2 } # Moon Knight
     if ($k -match 'spider|web|sunflower|happy|dance|party|pop|jump|vibe|summer|groove|fun|shine|young|smile|candy|sweet|bounce') { return 1 } # Spider-Man
