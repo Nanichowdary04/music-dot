@@ -453,9 +453,9 @@ while (-not $manager) { try { $manager = (ConvertTo-Task ($managerType::RequestA
             </ProgressBar.Template>
           </ProgressBar>
         </DockPanel>
-        <StackPanel x:Name="Lyrics" Grid.Row="3" Grid.ColumnSpan="3" Margin="0,2,0,0" Visibility="Collapsed">
-          <TextBlock x:Name="Line" Foreground="White" FontSize="13" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="NextLine" Foreground="#BEBEBE" FontSize="10.5" Margin="0,1,0,0" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <StackPanel x:Name="Lyrics" Grid.Row="3" Grid.ColumnSpan="3" Margin="0,2,0,4" Visibility="Collapsed">
+          <TextBlock x:Name="Line" Foreground="White" FontSize="13" FontWeight="SemiBold" TextAlignment="Center" TextWrapping="Wrap"/>
+          <TextBlock x:Name="NextLine" Foreground="#BEBEBE" FontSize="10.5" Margin="0,2,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
         </StackPanel>
         <StackPanel x:Name="Search" Grid.Row="4" Grid.ColumnSpan="3" Margin="0,4,0,4" Visibility="Collapsed">
           <Border Background="#30FFFFFF" CornerRadius="10" Height="28" Margin="0,0,0,4">
@@ -1281,7 +1281,10 @@ function Get-PlayerHeight {
         $ui.Search.Measure((New-Object Windows.Size(($PlayerWidth - 24), [double]::PositiveInfinity)))
         $PlayerHeight + $ui.Search.DesiredSize.Height
     }
-    elseif ($lyrics.Count) { $PlayerHeight + $LyricsHeight } else { $PlayerHeight }
+    elseif ($lyrics.Count) {
+        $ui.Lyrics.Measure((New-Object Windows.Size(($PlayerWidth - 22), [double]::PositiveInfinity)))
+        $PlayerHeight + [Math]::Max($LyricsHeight, [Math]::Ceiling($ui.Lyrics.DesiredSize.Height) + 2)
+    } else { $PlayerHeight }
 }
 
 # Search takes the place of the lyrics while it is open.
@@ -1507,22 +1510,30 @@ $http = New-Object Net.Http.HttpClient
 $http.Timeout = [TimeSpan]::FromSeconds(15)
 $http.DefaultRequestHeaders.UserAgent.ParseAdd('MusicDot/1.0')
 $lyrics = @(); $lyricHits = $null; $lyricTask = $null; $lyricLength = 0
+$lyricFallbackQuery = $null; $lyricUsedFallback = $false; $lastLyricH = 0
 
 function Set-Lyrics($lines) {
-    $script:lyrics = @($lines); $script:lyricNow = -2
+    $script:lyrics = @($lines); $script:lyricNow = -2; $script:lastLyricH = 0
+    if ($script:lyrics.Count -eq 0) { $ui.Line.Text = ''; $ui.NextLine.Text = '' }
     Update-Layout
 }
 
 function Request-Lyrics($title, $artist) {
     $script:lyricHits = $null; $script:lyricTask = $null; $script:lyricLength = 0
+    $script:lyricFallbackQuery = $null; $script:lyricUsedFallback = $false
     Set-Lyrics @()
-    # Without an artist it is usually a web video, not a song.
-    if ($artist) {
-        # Sites write artist lists and "(From ...)" differently, so search the plain title and first artist.
-        $artist = ($artist -split '\s*(?:,|&|\band\b|\bfeat\b|\bft\b)\s*' | Where-Object { $_ } | Select-Object -First 1)
-        $plain = ($title -replace '\s*[\(\[].*?[\)\]]', '').Trim()
-        if ($plain) { $title = $plain }
-        $script:lyricTask = $http.GetStringAsync("https://lrclib.net/api/search?track_name=$([Uri]::EscapeDataString($title))&artist_name=$([Uri]::EscapeDataString($artist))")
+    # Clean YouTube Music / streaming suffixes ("- Topic", "VEVO", "| Official Video", "(From ...)").
+    $cleanArtist = ($artist -replace '\s*-\s*Topic$', '' -replace '\s+VEVO$', '')
+    $cleanArtist = ($cleanArtist -split '\s*(?:,|&|\band\b|\bfeat\b|\bft\b)\s*' | Where-Object { $_ } | Select-Object -First 1)
+    $cleanTitle = ($title -split '\s*\|\s*' | Select-Object -First 1)
+    $cleanTitle = ($cleanTitle -replace '\s*[\(\[].*?[\)\]]', '').Trim()
+    if (-not $cleanTitle) { $cleanTitle = "$title".Trim() }
+    if ($cleanArtist -and $cleanTitle) {
+        $script:lyricFallbackQuery = "$cleanTitle $cleanArtist"
+        $script:lyricTask = $http.GetStringAsync("https://lrclib.net/api/search?track_name=$([Uri]::EscapeDataString($cleanTitle))&artist_name=$([Uri]::EscapeDataString($cleanArtist))")
+    } elseif ($cleanTitle -match '^(.+?)\s+-\s+(.+)$') {
+        $script:lyricFallbackQuery = $cleanTitle
+        $script:lyricTask = $http.GetStringAsync("https://lrclib.net/api/search?q=$([Uri]::EscapeDataString($cleanTitle))")
     }
 }
 
@@ -1552,19 +1563,52 @@ function Update-Lyrics($at, $length) {
     if ($script:lyricTask -and $script:lyricTask.IsCompleted) {
         $task = $script:lyricTask; $script:lyricTask = $null
         if ($task.Status -eq 'RanToCompletion') {
-            try { $script:lyricHits = ConvertFrom-Json $task.Result } catch { $script:lyricHits = $null }
+            try { $script:lyricHits = @(ConvertFrom-Json $task.Result) } catch { $script:lyricHits = @() }
+        } else { $script:lyricHits = @() }
+        # Fall back to broad q= search if strict track_name+artist_name returned nothing!
+        if ($script:lyricHits.Count -eq 0 -and -not $script:lyricUsedFallback -and $script:lyricFallbackQuery) {
+            $script:lyricUsedFallback = $true
+            $script:lyricHits = $null
+            $script:lyricTask = $http.GetStringAsync("https://lrclib.net/api/search?q=$([Uri]::EscapeDataString($script:lyricFallbackQuery))")
         }
     }
-    # Match on length so a remix or cover version does not show badly timed lines.
-    if ($script:lyricHits -and $length -ne $script:lyricLength) {
+    # Match on duration (strict ±6s first, then ±15s), preferring Latin script & fullest line count!
+    if ($script:lyricHits -and $script:lyricHits.Count -gt 0 -and $length -ne $script:lyricLength) {
         $script:lyricLength = $length
-        $best = $script:lyricHits | Where-Object { $_.syncedLyrics -and [Math]::Abs($_.duration - $length) -le 4 } |
-        Sort-Object { $_.syncedLyrics -match $otherScript }, { [Math]::Abs($_.duration - $length) } | Select-Object -First 1
-        Set-Lyrics @(foreach ($row in "$($best.syncedLyrics)" -split "`n") {
-                if ($row -match '^\[(\d+):(\d+(?:\.\d+)?)\]\s*(.*?)\s*$') {
-                    [pscustomobject]@{ Time = [int]$Matches[1] * 60 + [double]$Matches[2]; Text = ConvertTo-EnglishLetters $Matches[3] }
+        $syncNear = @($script:lyricHits | Where-Object { $_.syncedLyrics -and [Math]::Abs($_.duration - $length) -le 6 })
+        if ($syncNear.Count -eq 0) {
+            $syncNear = @($script:lyricHits | Where-Object { $_.syncedLyrics -and [Math]::Abs($_.duration - $length) -le 15 })
+        }
+        if ($syncNear.Count -gt 0) {
+            $best = $syncNear | Sort-Object { $_.syncedLyrics -match $otherScript }, { -($_.syncedLyrics -split "`n").Count }, { [Math]::Abs($_.duration - $length) } | Select-Object -First 1
+            $parsed = @()
+            foreach ($row in "$($best.syncedLyrics)" -split "`r?`n") {
+                # Support both single [mm:ss.xx] and repeated-chorus multi-timestamp [mm:ss.xx][mm:ss.xx] LRC lines!
+                if ($row -match '^((?:\[\d+:\d+(?:\.\d+)?\])+)\s*(.*?)\s*$') {
+                    $tags = [regex]::Matches($Matches[1], '\[(\d+):(\d+(?:\.\d+)?)\]')
+                    $txt = ConvertTo-EnglishLetters $Matches[2]
+                    foreach ($tg in $tags) {
+                        $tSec = [int]$tg.Groups[1].Value * 60 + [double]$tg.Groups[2].Value
+                        $parsed += [pscustomobject]@{ Time = $tSec; Text = $txt }
+                    }
                 }
-            })
+            }
+            Set-Lyrics @($parsed | Sort-Object Time)
+        } else {
+            # Fallback to plainLyrics spread smoothly across the song when no synced LRC is available
+            $plainBest = $script:lyricHits | Where-Object { $_.plainLyrics -and [Math]::Abs($_.duration - $length) -le 15 } |
+                Sort-Object { $_.plainLyrics -match $otherScript }, { -($_.plainLyrics -split "`n").Count } | Select-Object -First 1
+            if ($plainBest -and $length -gt 0) {
+                $rawLines = @("$($plainBest.plainLyrics)" -split "`r?`n" | Where-Object { $_.Trim() })
+                if ($rawLines.Count -gt 0) {
+                    $step = [Math]::Max(2.0, ($length * 0.90) / $rawLines.Count)
+                    $parsed = for ($li = 0; $li -lt $rawLines.Count; $li++) {
+                        [pscustomobject]@{ Time = 2.0 + $li * $step; Text = ConvertTo-EnglishLetters $rawLines[$li].Trim() }
+                    }
+                    Set-Lyrics @($parsed)
+                }
+            }
+        }
     }
     if ($script:lyrics.Count) {
         $now = -1
@@ -1575,6 +1619,12 @@ function Update-Lyrics($at, $length) {
         $text = if ($now -ge 0) { $script:lyrics[$now].Text }
         $ui.Line.Text = if ($text) { $text } else { [string][char]0x266A }
         $ui.NextLine.Text = if ($now + 1 -lt $script:lyrics.Count) { $script:lyrics[$now + 1].Text } else { '' }
+        # Resize pill smoothly whenever wrapped lyrics change height so EVERY word displays cleanly!
+        $newH = [int](Get-PlayerHeight)
+        if ($script:open -and [Math]::Abs($newH - $script:lastLyricH) -ge 2) {
+            $script:lastLyricH = $newH
+            Start-Fade $ui.Island ([Windows.FrameworkElement]::HeightProperty) $newH 260
+        }
         # The new line rises from where the next line was + karaoke gradient sweep across the active lyric!
         Start-Fade $ui.Line.RenderTransform ([Windows.Media.TranslateTransform]::YProperty) 0 450 14
         Start-Fade $ui.Line ([Windows.UIElement]::OpacityProperty) 1 450 0.2
