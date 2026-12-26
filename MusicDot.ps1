@@ -917,41 +917,213 @@ function Trigger-SeekBurst {
     Start-Fade $sc ([Windows.Media.ScaleTransform]::ScaleYProperty) 1.45 420 0.55
 }
 
-# Mood/title auto-matching + fair round-robin cycle so Thor, Wanda, Strange & Loki show up right away!
+# Song-mood & album-art color matching (exact title -> mood keywords + cover color -> live audio energy + cover color!).
 $autoMood = $true
-$autoCycle = $true
+$autoCycle = $false
 $cycleSeconds = 20
 $heroDeckIdx = 0
+$moodCursors = @{}
 $nextHeroAt = [DateTime]::Now.AddSeconds($cycleSeconds)
+$songMatchMode = 'auto'   # 'exact' | 'mood' | 'auto'
+$songMoodPool = @()
+$songCoverCols = @()
+$songEnergyAvg = 0.0
+$energySamples = 0
+$energyTierNow = -1
+$energySwitchAt = [DateTime]::MinValue
+
+# Signature hero RGB colors (used to match the 3D hero to the song's album-art palette!).
+$heroPalette = @{
+    'Thor'            = @(76, 224, 255)   # electric storm cyan
+    'Scarlet Witch'   = @(245, 32, 108)   # crimson / ruby-magenta
+    'Doctor Strange'  = @(246, 180, 42)   # golden amber
+    'Loki'            = @(34, 212, 116)   # emerald green
+    'Captain America' = @(42, 112, 238)   # royal blue
+    'Black Panther'   = @(168, 82, 248)   # vibrant violet / purple
+    'Iron Man'        = @(242, 118, 36)   # hot red-orange / arc gold
+    'Spider-Man'      = @(235, 58, 58)    # classic bright red
+    'Moon Knight'     = @(226, 232, 244)  # silver / moonlight white
+    'Batman'          = @(52, 60, 76)     # dark charcoal / midnight slate
+}
+
+function ConvertTo-Hsv($r, $g, $b) {
+    $rf = $r / 255.0; $gf = $g / 255.0; $bf = $b / 255.0
+    $max = [Math]::Max($rf, [Math]::Max($gf, $bf))
+    $min = [Math]::Min($rf, [Math]::Min($gf, $bf))
+    $d = $max - $min
+    $h = 0.0
+    if ($d -gt 0.0001) {
+        if ($max -eq $rf) { $h = 60.0 * ((($gf - $bf) / $d) % 6) }
+        elseif ($max -eq $gf) { $h = 60.0 * ((($bf - $rf) / $d) + 2) }
+        else { $h = 60.0 * ((($rf - $gf) / $d) + 4) }
+        if ($h -lt 0) { $h += 360.0 }
+    }
+    $s = if ($max -gt 0.0001) { $d / $max } else { 0.0 }
+    return @($h, $s, $max)
+}
+
+function Get-HeroEnergyPool([int]$tier) {
+    switch ($tier) {
+        3 { return @('Thor', 'Black Panther', 'Batman') }                     # Loud / Aggressive!
+        2 { return @('Scarlet Witch', 'Captain America', 'Iron Man') }        # Punchy / Intense!
+        1 { return @('Doctor Strange', 'Loki', 'Spider-Man') }                # Groovy / Mystic!
+        default { return @('Moon Knight', 'Doctor Strange') }                 # Calm / Soft!
+    }
+}
+
+function Pick-BestColorHero([object[]]$coverCols, [string[]]$poolNames, [int]$energyTier = -1) {
+    $cands = @()
+    if ($poolNames -and $poolNames.Count -gt 0) {
+        foreach ($n in $poolNames) {
+            for ($i = 0; $i -lt $heroNames.Count; $i++) { if ($heroNames[$i] -like "$n*" -and $cands -notcontains $i) { $cands += $i } }
+        }
+    }
+    if ($cands.Count -eq 0) { $cands = 0..($heroNames.Count - 1) }
+    if (-not $coverCols -or $coverCols.Count -eq 0) {
+        $bKey = if ($poolNames -and $poolNames.Count -gt 0) { ($poolNames -join '|') } else { 'all' }
+        return (Pick-HeroFromPool $bKey $poolNames)
+    }
+    $c0 = $coverCols[0]
+    $chsv = ConvertTo-Hsv $c0.R $c0.G $c0.B
+    $cHue = $chsv[0]; $cSat = $chsv[1]; $cVal = $chsv[2]
+    $tierPool = if ($energyTier -ge 0) { Get-HeroEnergyPool $energyTier } else { @() }
+
+    $bestIdx = $cands[0]; $bestScore = 1e9
+    foreach ($idx in $cands) {
+        $hn = $heroNames[$idx]
+        $rgb = $script:heroPalette[$hn]
+        if (-not $rgb) { continue }
+        $hhsv = ConvertTo-Hsv $rgb[0] $rgb[1] $rgb[2]
+        $score = 0.0
+        if ($cSat -lt 0.22) {
+            # Neutral / monochrome cover art: bright white/silver -> Moon Knight, dark charcoal -> Batman
+            $score = [Math]::Abs($cVal - $hhsv[2]) * 120.0 + $hhsv[1] * 45.0
+        } else {
+            # Vivid cover art: favor circular hue match + mild saturation/value alignment
+            $dh = [Math]::Abs($cHue - $hhsv[0])
+            if ($dh -gt 180.0) { $dh = 360.0 - $dh }
+            $score = $dh + [Math]::Abs($cSat - $hhsv[1]) * 38.0 + [Math]::Abs($cVal - $hhsv[2]) * 18.0
+            if ($hhsv[1] -lt 0.20) { $score += 65.0 }  # keep vivid covers off monochrome heroes
+        }
+        # Give a bonus when the hero also fits the live audio energy tier (e.g. aggressive -> Thor/Panther/Batman!)
+        if ($tierPool.Count -gt 0 -and ($tierPool -contains $hn)) { $score -= 28.0 }
+        if ($score -lt $bestScore) { $bestScore = $score; $bestIdx = $idx }
+    }
+    if ($poolNames -and $poolNames.Count -gt 0 -and $bestScore -gt 95.0) { return $cands[0] }
+    return $bestIdx
+}
+
+function Apply-SongColorHero([object[]]$coverCols) {
+    $script:songCoverCols = @($coverCols)
+    if (-not $script:autoMood -or -not $script:songKey -or $script:songKey -eq 'none') { return }
+    if ($script:songMatchMode -eq 'exact') { return }
+    if ($script:songMatchMode -eq 'mood' -and $script:songMoodPool.Count -gt 0) {
+        Set-Hero (Pick-BestColorHero $coverCols $script:songMoodPool $script:energyTierNow)
+    } else {
+        Set-Hero (Pick-BestColorHero $coverCols @() $script:energyTierNow)
+    }
+}
+
+function Pick-HeroFromPool([string]$bucket, [string[]]$names) {
+    $avail = @()
+    if ($names -and $names.Count -gt 0) {
+        foreach ($n in $names) {
+            for ($i = 0; $i -lt $heroNames.Count; $i++) {
+                if ($heroNames[$i] -like "$n*" -and $avail -notcontains $i) { $avail += $i }
+            }
+        }
+    }
+    if ($avail.Count -eq 0) { return 0 }
+    if (-not $script:moodCursors.ContainsKey($bucket)) { $script:moodCursors[$bucket] = 0 }
+    $cur = [int]$script:moodCursors[$bucket]
+    $chosen = $avail[$cur % $avail.Count]
+    $script:moodCursors[$bucket] = ($cur + 1) % $avail.Count
+    return $chosen
+}
+
 function Get-MoodHero($key) {
     $k = "$key".ToLowerInvariant()
-    $pick = {
-        param([string]$prefix)
-        for ($i = 0; $i -lt $heroNames.Count; $i++) { if ($heroNames[$i] -like "$prefix*") { return $i } }
-        return -1
+    $script:songMatchMode = 'exact'
+    $script:songMoodPool = @()
+    # 1. Exact character / theme matches always win immediately
+    if ($k -match 'thor|mjolnir|stormbreaker|asgard|odin|valhalla|thunderstruck|immigrant song') { return (Pick-HeroFromPool 'ex-thor' @('Thor')) }
+    if ($k -match 'wanda|scarlet witch|maximoff|westview|multiverse of madness|chaos magic') { return (Pick-HeroFromPool 'ex-wanda' @('Scarlet Witch')) }
+    if ($k -match 'doctor strange|dr\.? strange|sorcerer|agamotto|kamar|dormammu|eye of time|sanctum') { return (Pick-HeroFromPool 'ex-strange' @('Doctor Strange')) }
+    if ($k -match 'loki|glorious purpose|scepter|tesseract|jotunheim|\btva\b|god of mischief') { return (Pick-HeroFromPool 'ex-loki' @('Loki')) }
+    if ($k -match 'captain america|steve rogers|star spangled|first avenger') { return (Pick-HeroFromPool 'ex-cap' @('Captain America')) }
+    if ($k -match 'black panther|wakanda|vibranium|pray for me|all the stars|tchalla|killmonger') { return (Pick-HeroFromPool 'ex-panther' @('Black Panther')) }
+    if ($k -match 'iron man|tony stark|jarvis|arc reactor|back in black|shoot to thrill') { return (Pick-HeroFromPool 'ex-iron' @('Iron Man')) }
+    if ($k -match 'spider|spidey|sunflower|peter parker|miles morales|whats up danger') { return (Pick-HeroFromPool 'ex-spider' @('Spider-Man')) }
+    if ($k -match 'moon knight|khonshu|marc spector|a man without love') { return (Pick-HeroFromPool 'ex-moon' @('Moon Knight')) }
+    if ($k -match 'batman|gotham|bruce wayne|dark knight|something in the way|joker') { return (Pick-HeroFromPool 'ex-bat' @('Batman')) }
+
+    # 2. Broad song-mood / genre matching (English + Indian cinema / hip-hop / phonk / EDM / chill)
+    $script:songMatchMode = 'mood'
+    if ($k -match 'aggressive|rage|angry|fury|beast|monster|thunder|storm|lightning|viking|battle|\bwar\b|warrior|mass\b|bgm|entry|rudra|tandav|shiva|mahadev|rakshasa|demon|hell|metal|rock|heavy|phonk|drill|gangster|savage|hunt|\bkill\b|blood|revenge|aarambh|aari|kuthu|dhurandhar|banger|strike|slayer|wrath|danger|workout|gym|attack|fight|smash|drop|beast mode') {
+        $script:songMoodPool = @('Thor', 'Black Panther', 'Batman')
+        return (Pick-HeroFromPool 'aggressive' $script:songMoodPool)
     }
-    # Match specific character/theme titles first so generic words don't trap every song on one hero!
-    if ($k -match 'thor|thunder|storm|lightning|viking|valhalla|mjolnir|stormbreaker|asgard|odin|immigrant') { $h = & $pick 'Thor'; if ($h -ge 0) { return $h } }
-    if ($k -match 'wanda|scarlet|witch|hex|chaos|crimson|scarlett|maximoff|curse|wicked|spellbound') { $h = & $pick 'Scarlet'; if ($h -ge 0) { return $h } }
-    if ($k -match 'strange|doctor|sorcerer|multiverse|mystic|portal|agamotto|kamar|wizard|spell') { $h = & $pick 'Doctor'; if ($h -ge 0) { return $h } }
-    if ($k -match 'loki|mischief|glorious|scepter|tesseract|illusion|tricks|jotunheim|\btva\b') { $h = & $pick 'Loki'; if ($h -ge 0) { return $h } }
-    if ($k -match 'captain|america|shield|soldier|star spangled|avenger|assemble|freedom') { $h = & $pick 'Captain'; if ($h -ge 0) { return $h } }
-    if ($k -match 'panther|wakanda|vibranium|pray for me|all the stars|tchalla') { $h = & $pick 'Black'; if ($h -ge 0) { return $h } }
-    if ($k -match 'iron man|tony|stark|jarvis|arc reactor|back in black|shoot to thrill') { $h = & $pick 'Iron'; if ($h -ge 0) { return $h } }
-    if ($k -match 'spider|spidey|sunflower|parker|miles morales|web') { $h = & $pick 'Spider'; if ($h -ge 0) { return $h } }
-    if ($k -match 'moon knight|khonshu|marc spector|midnight') { $h = & $pick 'Moon'; if ($h -ge 0) { return $h } }
-    if ($k -match 'batman|gotham|vengeance|bruce wayne|dark knight|joker') { $h = & $pick 'Bat'; if ($h -ge 0) { return $h } }
-    # Fair round-robin fallback across all 10 heroes (starts with Thor, Wanda, Strange, Loki!)
+    if ($k -match 'witch|curse|hex|chaos|crimson|ruby|wicked|toxic|venom|poison|haunt|obsession|madness|devil|psycho|dark|shadow|evil|villain|mischief|illusion|tricks|slick|swag|attitude|mafia|\bdon\b|bad guy|badman|cunning|trap|fa9la') {
+        $script:songMoodPool = @('Scarlet Witch', 'Loki')
+        return (Pick-HeroFromPool 'dark-magic' $script:songMoodPool)
+    }
+    if ($k -match 'hero|anthem|glory|honor|brave|march|soldier|freedom|victory|champion|legend|rise|unstoppable|invincible|courage|epic|pride|salute|shield|rocket|turbo|boost|electric|laser|neon|techno|edm|cyber|future|iron|steel|titanium|power|fire|burn|hype') {
+        $script:songMoodPool = @('Captain America', 'Iron Man')
+        return (Pick-HeroFromPool 'heroic' $script:songMoodPool)
+    }
+    if ($k -match 'strange|mystic|cosmos|cosmic|galaxy|universe|space|planet|astral|\btime\b|portal|wizard|magic|spell|orbit|aurora|zen|meditat|instrumental|orchestr|interstellar|echo|ethereal|spirit|miracle|mystery|nebula|horizon|voyage|odyssey|synth') {
+        $script:songMoodPool = @('Doctor Strange', 'Moon Knight')
+        return (Pick-HeroFromPool 'mystic' $script:songMoodPool)
+    }
+    if ($k -match 'happy|party|dance|nach|disco|\bdj\b|club|groove|funk|\bpop\b|summer|sunny|smile|joy|jump|bounce|vibe|candy|sweet|celebrate|bhangra|garba|weekend|feel good|clap|shake|uptown|sugar|honey|fun') {
+        $script:songMoodPool = @('Spider-Man', 'Iron Man')
+        return (Pick-HeroFromPool 'party' $script:songMoodPool)
+    }
+    if ($k -match 'sad|cry|tear|broken|alone|lonely|empty|hurt|pain|lost|miss|goodbye|farewell|yaad|dard|judai|bewafa|tanha|khamosh|lofi|lo-fi|chill|calm|soft|slow|sleep|rain|night|midnight|moon|soul|acoustic|ballad|melancholy|ishq|pyaar|dil|mohabbat|ranjheya|romantic|love|heart|whisper|dream') {
+        $script:songMoodPool = @('Moon Knight', 'Doctor Strange')
+        return (Pick-HeroFromPool 'calm' $script:songMoodPool)
+    }
+
+    # 3. No keyword match yet -> let album-art color + live audio energy pick the best hero!
+    $script:songMatchMode = 'auto'
+    $script:songMoodPool = @()
     $idx = $script:heroDeckIdx % [Math]::Max(1, $heroes.Count)
     $script:heroDeckIdx = ($script:heroDeckIdx + 1) % [Math]::Max(1, $heroes.Count)
     return $idx
+}
+
+function Update-MoodByEnergy($energy) {
+    if (-not $script:autoMood -or $script:songMatchMode -ne 'auto' -or -not $script:songKey -or $script:songKey -eq 'none') { return }
+    if ($energy -lt 0.04) { return }
+    $script:energySamples++
+    if ($script:energySamples -eq 1) { $script:songEnergyAvg = $energy }
+    else {
+        $alpha = if ($script:energySamples -le 30) { 0.14 } else { 0.04 }
+        $script:songEnergyAvg = $script:songEnergyAvg * (1.0 - $alpha) + $energy * $alpha
+    }
+    if ($script:energySamples -lt 35) { return }
+    $avg = $script:songEnergyAvg
+    $tier = if ($avg -ge 0.74) { 3 } elseif ($avg -ge 0.56) { 2 } elseif ($avg -ge 0.36) { 1 } else { 0 }
+    if ($script:energyTierNow -eq -1) {
+        $script:energyTierNow = $tier
+        $script:energySwitchAt = [DateTime]::Now
+    } elseif ([Math]::Abs($tier - $script:energyTierNow) -ge 2 -and ([DateTime]::Now - $script:energySwitchAt).TotalSeconds -ge 15) {
+        $script:energyTierNow = $tier
+        $script:energySwitchAt = [DateTime]::Now
+    } else { return }
+
+    if ($script:songCoverCols -and $script:songCoverCols.Count -gt 0) {
+        Set-Hero (Pick-BestColorHero $script:songCoverCols @() $tier)
+    } else {
+        Set-Hero (Pick-HeroFromPool "en-$tier" (Get-HeroEnergyPool $tier))
+    }
 }
 
 $heroNow = 0
 $null = $stage.Children.Add($heroes[0])
 $heroScale = New-Object Windows.Media.ScaleTransform(1, 1, 0, -14)
 $stage.RenderTransform = $heroScale
-# The heroes take turns quickly (auto-matched on specific titles, round-robin on songs, and cycling every 20s while open).
+# The heroes match the song's mood & album-art color (plus live audio energy), with an optional 20s showcase cycle.
 function Move-Hero($on) {
     foreach ($j in $heroes[$script:heroNow].Tag) { $j.Move.BeginAnimation($j.Property, $(if ($on) { $j.Run } else { $null })) }
     $ov = $script:heroOverlays[$script:heroNow]
@@ -967,6 +1139,10 @@ function Set-Hero($index) {
     Move-Hero ($script:moving -and $script:open)
 }
 function Switch-Hero {
+    $script:songEnergyAvg = 0.0
+    $script:energySamples = 0
+    $script:energyTierNow = -1
+    $script:songCoverCols = @()
     if ($script:autoMood -and $script:songKey -and $script:songKey -ne 'none') {
         Set-Hero (Get-MoodHero $script:songKey)
     } else {
@@ -974,7 +1150,7 @@ function Switch-Hero {
     }
 }
 
-# Right-click Character submenu (10 3D heroes + auto-mood + 20s cycle + next).
+# Right-click Character submenu (10 3D heroes + mood/color match + optional 20s cycle + next).
 if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
     for ($hi = 0; $hi -lt $heroes.Count; $hi++) {
         $mi = New-Object Windows.Controls.MenuItem -Property @{ Header = $heroNames[$hi]; Tag = $hi }
@@ -982,10 +1158,10 @@ if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
         $null = $ui.CharacterMenu.Items.Add($mi)
     }
     $null = $ui.CharacterMenu.Items.Add((New-Object Windows.Controls.Separator))
-    $moodMi = New-Object Windows.Controls.MenuItem -Property @{ Header = 'Auto-match hero to mood'; IsCheckable = $true; IsChecked = $true }
+    $moodMi = New-Object Windows.Controls.MenuItem -Property @{ Header = 'Match song mood & color'; IsCheckable = $true; IsChecked = $true }
     $moodMi.Add_Click({ param($s, $e) $script:autoMood = [bool]$s.IsChecked })
     $null = $ui.CharacterMenu.Items.Add($moodMi)
-    $cycleMi = New-Object Windows.Controls.MenuItem -Property @{ Header = "Cycle heroes every ${cycleSeconds}s"; IsCheckable = $true; IsChecked = $true }
+    $cycleMi = New-Object Windows.Controls.MenuItem -Property @{ Header = "Cycle heroes every ${cycleSeconds}s"; IsCheckable = $true; IsChecked = $false }
     $cycleMi.Add_Click({ param($s, $e) $script:autoCycle = [bool]$s.IsChecked; $script:nextHeroAt = [DateTime]::Now.AddSeconds($script:cycleSeconds) })
     $null = $ui.CharacterMenu.Items.Add($cycleMi)
     $nextMi = New-Object Windows.Controls.MenuItem -Property @{ Header = 'Next character' }
@@ -1031,6 +1207,7 @@ function Update-AudioBars {
     $lvls = [MusicDot.AudioMeter]::StepBars($limit)
     for ($i = 0; $i -lt $limit; $i++) { $barScales[$i].ScaleY = $lvls[$i] }
     $energy = [MusicDot.AudioMeter]::LastEnergy
+    Update-MoodByEnergy $energy
     $op = 0.78 + 0.22 * $energy
     if ([Math]::Abs($op - $script:lastBorderOp) -ge 0.015) {
         $script:lastBorderOp = $op
@@ -1319,7 +1496,9 @@ function Set-Art($bitmap) {
         return
     }
     $ui.Art.Background = New-Object Windows.Media.ImageBrush($bitmap) -Property @{ Stretch = 'UniformToFill' }
-    Set-Colors (Get-CoverColors $bitmap)
+    $coverCols = @(Get-CoverColors $bitmap)
+    Set-Colors $coverCols
+    if ($coverCols.Count -gt 0) { Apply-SongColorHero $coverCols }
 }
 
 # Lyrics come from lrclib.net, which is sent the song title and artist.
