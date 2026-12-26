@@ -928,6 +928,8 @@ $songMatchMode = 'auto'   # 'exact' | 'mood' | 'auto'
 $songMoodPool = @()
 $songCoverCols = @()
 $songHeroLocked = $false
+$heroPendingIdx = 0
+$songHeroDeadline = [DateTime]::MaxValue
 $songEnergyAvg = 0.0
 $energySamples = 0
 $energyTierNow = -1
@@ -1016,16 +1018,9 @@ function Pick-BestColorHero([object[]]$coverCols, [string[]]$poolNames, [int]$en
 function Apply-SongColorHero([object[]]$coverCols) {
     $script:songCoverCols = @($coverCols)
     if ($script:songHeroLocked -or -not $script:autoMood -or -not $script:songKey -or $script:songKey -eq 'none') { return }
-    if ($script:songMatchMode -eq 'exact') { $script:songHeroLocked = $true; return }
-    $tier = if ($script:energySamples -ge 12) {
-        if ($script:songEnergyAvg -ge 0.74) { 3 } elseif ($script:songEnergyAvg -ge 0.56) { 2 } elseif ($script:songEnergyAvg -ge 0.36) { 1 } else { 0 }
-    } else { -1 }
-    if ($script:songMatchMode -eq 'mood' -and $script:songMoodPool.Count -gt 0) {
-        Set-Hero (Pick-BestColorHero $coverCols $script:songMoodPool $tier)
-    } else {
-        Set-Hero (Pick-BestColorHero $coverCols @() $tier)
-    }
-    # Lock the chosen hero for the entire song so it never flips back and forth while lyrics play!
+    # Only 'auto' (no keyword) waits for cover art; exact & mood heroes are already locked at skip time!
+    if ($script:songMatchMode -ne 'auto') { $script:songHeroLocked = $true; return }
+    Set-Hero (Pick-BestColorHero $coverCols @() -1)
     $script:songHeroLocked = $true
 }
 
@@ -1098,25 +1093,11 @@ function Get-MoodHero($key) {
 }
 
 function Update-MoodByEnergy($energy) {
-    if ($script:songHeroLocked -or -not $script:autoMood -or $script:songMatchMode -ne 'auto' -or -not $script:songKey -or $script:songKey -eq 'none') { return }
+    # Track energy passively only; never override/swap an already-picked hero mid-song.
     if ($energy -lt 0.04) { return }
     $script:energySamples++
     if ($script:energySamples -eq 1) { $script:songEnergyAvg = $energy }
-    else {
-        $alpha = if ($script:energySamples -le 30) { 0.14 } else { 0.04 }
-        $script:songEnergyAvg = $script:songEnergyAvg * (1.0 - $alpha) + $energy * $alpha
-    }
-    if ($script:energySamples -lt 35) { return }
-    $avg = $script:songEnergyAvg
-    $tier = if ($avg -ge 0.74) { 3 } elseif ($avg -ge 0.56) { 2 } elseif ($avg -ge 0.36) { 1 } else { 0 }
-    $script:energyTierNow = $tier
-    if ($script:songCoverCols -and $script:songCoverCols.Count -gt 0) {
-        Set-Hero (Pick-BestColorHero $script:songCoverCols @() $tier)
-    } else {
-        Set-Hero (Pick-HeroFromPool "en-$tier" (Get-HeroEnergyPool $tier))
-    }
-    # Decide ONCE per song and lock immediately (no mid-song flipping when verses/choruses change!).
-    $script:songHeroLocked = $true
+    else { $script:songEnergyAvg = $script:songEnergyAvg * 0.94 + $energy * 0.06 }
 }
 
 $heroNow = 0
@@ -1140,23 +1121,23 @@ function Set-Hero($index) {
     $null = $stage.Children.Add($heroes[$script:heroNow])
     Move-Hero ($script:moving -and $script:open)
 }
-function Switch-Hero {
+function Switch-Hero([bool]$hasThumb = $false) {
     $script:songEnergyAvg = 0.0
     $script:energySamples = 0
     $script:energyTierNow = -1
     $script:songCoverCols = @()
     $script:songHeroLocked = $false
+    $script:songHeroDeadline = [DateTime]::MaxValue
     if ($script:autoMood -and $script:songKey -and $script:songKey -ne 'none') {
         $picked = Get-MoodHero $script:songKey
-        if ($script:songMatchMode -eq 'exact') {
+        $script:heroPendingIdx = $picked
+        if ($script:songMatchMode -eq 'auto' -and $hasThumb) {
+            # Wait briefly for the cover art so we switch ONCE directly to the color-matched hero (never Hero A -> Hero B!).
+            $script:songHeroDeadline = [DateTime]::Now.AddMilliseconds(1200)
+        } else {
+            # Exact / mood match (or no thumbnail): pick ONCE right now and lock immediately!
             Set-Hero $picked
             $script:songHeroLocked = $true
-        } elseif ($script:songMatchMode -eq 'mood') {
-            Set-Hero $picked
-            # Stay unlocked only until the first cover art arrives to refine color within the mood pool.
-        } else {
-            # Wait briefly for cover art or initial audio energy to lock one single hero without flickering.
-            Set-Hero $picked
         }
     } else {
         Set-Hero ($script:heroNow + 1)
@@ -1669,13 +1650,18 @@ function Update-Song {
             $key = "$($p.Title)|$($p.Artist)"
             # Details go blank for a moment between songs; keep the last ones until then.
             if ($p.Title -and $key -ne $script:songKey) {
-                $script:songKey = $key; Switch-Hero
+                $script:songKey = $key
+                Switch-Hero ([bool]$p.Thumbnail)
                 $ui.Song.Text = $p.Title
                 $ui.Artist.Text = $p.Artist
                 $script:artTicks = 5
                 Set-Art $null
                 Request-Lyrics $p.Title $p.Artist
                 if ($playing) { Show-Peek 0xE8D6 $(if ($p.Artist) { "$($p.Title) - $($p.Artist)" } else { $p.Title }) }
+            }
+            if ($script:autoMood -and -not $script:songHeroLocked -and [DateTime]::Now -ge $script:songHeroDeadline) {
+                Set-Hero $script:heroPendingIdx
+                $script:songHeroLocked = $true
             }
             # Players often send the cover a moment after the title, so read it twice.
             if ($script:artTicks -gt 0) {
