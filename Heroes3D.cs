@@ -1570,7 +1570,7 @@ namespace MusicDot
                 torsoG.Children.Add(Part(MakeEllipsoid(0.072, 0.072, 0.026, 10, 16, sx * 0.19, 0.48, 0.205), silverPlate));
             }
             Model3DGroup capeP;
-            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.14, new Vector3D(1, 0, 0), 68);
+            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.14, new Vector3D(1, 0, 0), 12);
             var capeMesh = MakeCurvedSheet(12, 14, (u, v) =>
             {
                 double s = u - 0.5;
@@ -1660,7 +1660,7 @@ namespace MusicDot
             AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => 14 - 6 * Math.Sin(a), 1200, 0);
             AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -148 + 5 * Math.Cos(a), 1400, 0);
             AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => 52 - 6 * Math.Cos(a), 1400, 0);
-            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 68 + 8 * Math.Sin(a) + 3 * Math.Cos(2 * a), 780, 0);
+            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 12 + 8 * Math.Sin(a) + 3 * Math.Cos(2 * a), 780, 0);
 
             Func<double, double> mPulse = a => 0.55 + 0.65 * Math.Pow((1.0 + Math.Sin(a * 2.0)) * 0.5, 2.0);
             AddAnim(hero, mAuraScale, ScaleTransform3D.ScaleXProperty, mPulse, 1400, 0);
@@ -1770,35 +1770,33 @@ namespace MusicDot
             Canvas.SetLeft(layer, -vpW / 2.0);
             Canvas.SetTop(layer, -vpH + 1.0);
 
-            // 1. Billowing dark indigo-teal thunderclouds + internal sheet-lightning glow behind Thor!
+            // Soft atmospheric storm clouds & subtle sheet-lightning glow behind Thor (no heavy zigzag bolts!)
             var cloudBrush = RenderTex(320, 128, dc =>
             {
                 var rng = new Random(77);
-                // Soft moody thundercloud banks on left/center behind Thor (fading smoothly transparent on right/edges)
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < 12; i++)
                 {
-                    double cx = 18 + rng.NextDouble() * 170;
-                    double cy = 10 + rng.NextDouble() * 58;
-                    double rx = 28 + rng.NextDouble() * 44;
-                    double ry = 14 + rng.NextDouble() * 24;
+                    double cx = 24 + rng.NextDouble() * 170;
+                    double cy = 14 + rng.NextDouble() * 62;
+                    double rx = 30 + rng.NextDouble() * 44;
+                    double ry = 16 + rng.NextDouble() * 24;
                     var cb = new RadialGradientBrush {
                         GradientStops = new GradientStopCollection {
-                            new GradientStop(Color.FromArgb(145, 22, 36, 62), 0.0),
-                            new GradientStop(Color.FromArgb(85, 16, 26, 48), 0.55),
+                            new GradientStop(Color.FromArgb(95, 22, 38, 66), 0.0),
+                            new GradientStop(Color.FromArgb(48, 14, 24, 46), 0.55),
                             new GradientStop(Color.FromArgb(0, 10, 16, 30), 1.0)
                         }
                     };
                     dc.DrawEllipse(cb, null, new Point(cx, cy), rx, ry);
                 }
-                // Warm-cyan sheet lightning glowing from deep inside the storm clouds!
                 var glow = new RadialGradientBrush {
                     GradientStops = new GradientStopCollection {
-                        new GradientStop(Color.FromArgb(155, 96, 225, 255), 0.0),
-                        new GradientStop(Color.FromArgb(75, 42, 145, 240), 0.45),
+                        new GradientStop(Color.FromArgb(115, 86, 222, 255), 0.0),
+                        new GradientStop(Color.FromArgb(48, 42, 140, 236), 0.48),
                         new GradientStop(Color.FromArgb(0, 20, 60, 140), 1.0)
                     }
                 };
-                dc.DrawEllipse(glow, null, new Point(92, 52), 88, 52);
+                dc.DrawEllipse(glow, null, new Point(108, 60), 96, 52);
             });
             var cloudMat = ((ImageBrush)cloudBrush).Clone();
             var clouds = new System.Windows.Shapes.Rectangle { Width = vpW * 1.15, Height = vpH, Fill = cloudMat };
@@ -1806,75 +1804,43 @@ namespace MusicDot
             clouds.RenderTransform = cloudShift;
             inner.Children.Add(clouds);
 
-            // 2. Three layered painterly plasma-lightning sheet flashes (wide bloom + tapered forks — ZERO thin sticks!)
-            var flashBrushes = new ImageBrush[3];
-            int[] seeds = { 11, 29, 53 };
-            double[,] spans = {
-                { 56, 2, 118, 120 },
-                { 22, 0,  86, 118 },
-                { 90, 0, 150, 116 }
-            };
-            for (int i = 0; i < 3; i++)
-            {
-                int idx = i;
-                var bt = RenderTex(320, 128, dc =>
-                {
-                    var halo = new RadialGradientBrush {
-                        GradientStops = new GradientStopCollection {
-                            new GradientStop(Color.FromArgb(140, 110, 238, 255), 0.0),
-                            new GradientStop(Color.FromArgb(0, 30, 120, 255), 1.0)
-                        }
-                    };
-                    dc.DrawEllipse(halo, null, new Point((spans[idx, 0] + spans[idx, 2]) * 0.5, 58), 64, 58);
-                    DrawPlasmaBolt(dc, spans[idx, 0], spans[idx, 1], spans[idx, 2], spans[idx, 3], idx == 0 ? 4.4 : 3.6, 20.0, seeds[idx]);
-                });
-                var fb = bt.Clone();
-                fb.Opacity = idx == 0 ? 0.85 : 0.45;
-                inner.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = fb });
-                flashBrushes[i] = fb;
-            }
-
-            // 3. Atmospheric diagonal storm rain streaks & electric cyan mist sparks drifting behind Thor!
+            // Light diagonal rain mist & drifting electric cyan sparks behind Thor
             var rainBrush = RenderTex(320, 128, dc =>
             {
                 var rng = new Random(91);
-                for (int i = 0; i < 34; i++)
+                for (int i = 0; i < 20; i++)
                 {
                     double rx = rng.NextDouble() * 230;
                     double ry = rng.NextDouble() * 124;
-                    double len = 10 + rng.NextDouble() * 18;
-                    var rp = new Pen(new SolidColorBrush(Color.FromArgb((byte)(55 + rng.Next(80)), 170, 230, 255)), 1.0 + rng.NextDouble() * 0.7) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+                    double len = 9 + rng.NextDouble() * 14;
+                    var rp = new Pen(new SolidColorBrush(Color.FromArgb((byte)(38 + rng.Next(48)), 170, 230, 255)), 0.9 + rng.NextDouble() * 0.5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
                     dc.DrawLine(rp, new Point(rx, ry), new Point(rx - len * 0.55, ry + len));
                 }
-                for (int i = 0; i < 16; i++)
+                for (int i = 0; i < 18; i++)
                 {
-                    double sx = 14 + rng.NextDouble() * 155;
-                    double sy = 20 + rng.NextDouble() * 98;
-                    double sr = 1.6 + rng.NextDouble() * 2.4;
+                    double sx = 24 + rng.NextDouble() * 175;
+                    double sy = 20 + rng.NextDouble() * 94;
+                    double sr = 1.6 + rng.NextDouble() * 2.8;
                     var sb = new RadialGradientBrush {
                         GradientStops = new GradientStopCollection {
-                            new GradientStop(Color.FromArgb(245, 230, 252, 255), 0.0),
+                            new GradientStop(Color.FromArgb(245, 226, 252, 255), 0.0),
                             new GradientStop(Color.FromArgb(0, 60, 210, 255), 1.0)
                         }
                     };
                     dc.DrawEllipse(sb, null, new Point(sx, sy), sr, sr);
                 }
             });
-            var rainMat = rainBrush.Clone(); rainMat.Opacity = 0.75;
+            var rainMat = rainBrush.Clone(); rainMat.Opacity = 0.65;
             var rain1 = new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = rainMat };
             var r1t = new TranslateTransform(0, 0); rain1.RenderTransform = r1t;
             inner.Children.Add(rain1);
 
-            // Bind rich living storm animations directly onto Animatable brushes/transforms!
-            int ms = 2100; int st = 36;
+            int ms = 2100; int st = 30;
             AddAnim(hero, cloudShift, TranslateTransform.XProperty, a => -8 + 8 * Math.Sin(a), ms * 2, 0, 24);
-            AddAnim(hero, cloudMat, Brush.OpacityProperty, a => 0.70 + 0.28 * Math.Pow((1 + Math.Sin(a * 3)) * 0.5, 2), ms, 0, st);
-            AddAnim(hero, flashBrushes[0], Brush.OpacityProperty, a => 0.28 + 0.72 * Math.Pow((1 + Math.Sin(a * 2.0 + 0.2)) * 0.5, 2.2), ms, 0, st);
-            AddAnim(hero, flashBrushes[1], Brush.OpacityProperty, a => 0.14 + 0.86 * Math.Pow((1 + Math.Sin(a * 3.0 + 2.1)) * 0.5, 3.0), ms, 0, st);
-            AddAnim(hero, flashBrushes[2], Brush.OpacityProperty, a => 0.18 + 0.82 * Math.Pow((1 + Math.Sin(a * 3.0 + 4.3)) * 0.5, 2.6), ms, 0, st);
+            AddAnim(hero, cloudMat, Brush.OpacityProperty, a => 0.62 + 0.30 * Math.Pow((1 + Math.Sin(a * 2)) * 0.5, 2), ms, 0, st);
             AddAnim(hero, r1t, TranslateTransform.XProperty, a => 4 - 8 * (a / (2 * Math.PI)), 900, 0, 12);
             AddAnim(hero, r1t, TranslateTransform.YProperty, a => -6 + 10 * (a / (2 * Math.PI)), 900, 0, 12);
-            AddAnim(hero, rainMat, Brush.OpacityProperty, a => 0.55 + 0.35 * Math.Sin(a * 2), 1400, 0, 18);
+            AddAnim(hero, rainMat, Brush.OpacityProperty, a => 0.45 + 0.35 * Math.Sin(a * 2), 1400, 0, 18);
             return layer;
         }
 
