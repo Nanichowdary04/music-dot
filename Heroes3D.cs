@@ -1882,15 +1882,16 @@ namespace MusicDot
         {
             return new[]
             {
+                BuildThor(),
+                BuildScarletWitch(),
+                BuildDoctorStrange(),
+                BuildLoki(),
+                BuildCaptainAmerica(),
+                BuildBlackPanther(),
                 BuildIronMan(),
                 BuildSpiderMan(),
                 BuildMoonKnight(),
                 BuildBatman(),
-                BuildThor(),
-                BuildCaptainAmerica(),
-                BuildScarletWitch(),
-                BuildDoctorStrange(),
-                BuildBlackPanther(),
             };
         }
 
@@ -2967,6 +2968,298 @@ namespace MusicDot
             }).Clone();
             layer.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = pulse });
             AddAnim(hero, pulse, Brush.OpacityProperty, a => 0.42 + 0.54 * Math.Pow((1 + Math.Sin(a * 2.0)) * 0.5, 2.0), 1200, 0, 24);
+            return layer;
+        }
+
+        // =========================================================================
+        // 10. LOKI (God of Mischief — Horned Gold Crown, Chitauri Scepter & Emerald Magic!)
+        // =========================================================================
+        public static Hero3D BuildLoki()
+        {
+            var emeraldSuit = MakeSolidMat("#0F4B2F", "#60C88C", 46);
+            var darkLeather = MakeSolidMat("#101A17", "#628276", 54);
+            var capeOuter = MakeSolidMat("#0C5E36", "#58D48C", 32);
+            var capeInner = MakeSolidMat("#062E1B", "#2F8A5A", 20);
+            var goldArmor = MakeSolidMat("#DFB23E", "#FFF5B0", 132);
+            var hairBlack = MakeSolidMat("#1A1B22", "#586074", 36);
+            var skinMat = MakeSolidMat("#EBC4AA", "#FFE6D4", 20);
+            var emeraldGlow = MakeGlowMat("#38FF8A");
+            var cyanCore = MakeGlowMat("#C8FFF0");
+            var scepterGem = MakeGlowMat("#42F2FF");
+            var runeMat = new EmissiveMaterial(MakeEldritchTex(Color.FromRgb(126, 255, 174), Color.FromRgb(18, 178, 84), 12));
+            runeMat.Freeze();
+
+            var torsoTex = RenderTex(1024, 1024, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#0F4B2F")), null, new Rect(0, 0, 1024, 1024));
+                var seam = new Pen(new SolidColorBrush(Hex("#072617")), 9);
+                var gold = new Pen(new SolidColorBrush(Hex("#DFB23E")), 16);
+                var goldThin = new Pen(new SolidColorBrush(Hex("#F4D472")), 7);
+                // Classic MCU Loki layered dark-emerald leather tunic & golden chest ribbing!
+                dc.DrawGeometry(new SolidColorBrush(Hex("#14261E")), null, Geometry.Parse("M320,210 L704,210 L650,820 L374,820 Z"));
+                dc.DrawGeometry(null, gold, Geometry.Parse("M332,200 L512,370 L692,200 M384,485 L640,485 M400,615 L624,615 M512,370 L512,810"));
+                dc.DrawGeometry(null, goldThin, Geometry.Parse("M356,310 L512,440 L668,310"));
+                // Collar clasp plate
+                dc.DrawGeometry(new SolidColorBrush(Hex("#DFB23E")), seam, Geometry.Parse("M310,130 L512,215 L714,130 L688,215 L512,280 L336,215 Z"));
+                // Emerald-gold glow runes along chest seam
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(190, 62, 255, 146)), 6), new Point(512, 370), new Point(512, 740));
+                PaintMuscleShading(dc, 1024, 1024, 52);
+            });
+            var torsoMat = MakeMat(torsoTex, "#8EE8AE", 64);
+
+            var headTex = RenderTex(512, 512, dc =>
+            {
+                dc.DrawRectangle(new SolidColorBrush(Hex("#1A1B22")), null, new Rect(0, 0, 512, 512));
+                dc.DrawGeometry(new SolidColorBrush(Hex("#EBC4AA")), null, Geometry.Parse("M166,136 Q256,108 346,136 L338,332 Q256,416 174,332 Z"));
+                // Swept dark hairline framing forehead below Loki's golden crown
+                dc.DrawGeometry(new SolidColorBrush(Hex("#181920")), null, Geometry.Parse("M148,70 L364,70 L356,158 Q304,130 256,144 Q208,130 156,158 Z"));
+                // Sharp mischievous brows & emerald eyes
+                var brow = new Pen(new SolidColorBrush(Hex("#1B1B22")), 9);
+                dc.DrawLine(brow, new Point(190, 198), new Point(242, 214));
+                dc.DrawLine(brow, new Point(322, 198), new Point(270, 214));
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(215, 24, 186, 98)), null, new Point(216, 224), 17, 11);
+                dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(215, 24, 186, 98)), null, new Point(296, 224), 17, 11);
+                // Slight confident smirk
+                dc.DrawLine(new Pen(new SolidColorBrush(Hex("#6C3B30")), 6), new Point(226, 326), new Point(282, 316));
+                dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb(80, 160, 100, 82)), 6), new Point(256, 214), new Point(256, 282));
+            });
+            var headMat = MakeMat(headTex, "#F4DBC6", 28);
+
+            // Soft cyan-emerald glow aura around Chitauri Scepter crystal!
+            var auraTex = RenderTex(128, 128, dc =>
+            {
+                var rb = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(240, 240, 255, 250), 0.0),
+                        new GradientStop(Color.FromArgb(165, 62, 255, 168), 0.35),
+                        new GradientStop(Color.FromArgb(0, 18, 140, 96), 1.0),
+                    }
+                };
+                dc.DrawEllipse(rb, null, new Point(64, 64), 60, 60);
+            });
+            var auraMat = new EmissiveMaterial(auraTex); auraMat.Freeze();
+            var auraQuad = MakeCurvedSheet(2, 2, (u, v) => new Point3D(0, (v - 0.5) * 0.46, (u - 0.5) * 0.46));
+
+            var root = new Model3DGroup();
+            root.Children.Add(MakeGroundShadow(0.34, 0.18));
+
+            // Heroic hovering God of Mischief pose (boots cleanly above the progress line!)
+            var flyBob = new TranslateTransform3D(0, 0.88, 0);
+            var flyPitch = new AxisAngleRotation3D(new Vector3D(1, 0, 0), 8);
+            var flyRoll = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var body = new Model3DGroup();
+            var bodyXf = new Transform3DGroup();
+            bodyXf.Children.Add(new TranslateTransform3D(0, -0.88, 0));
+            bodyXf.Children.Add(new RotateTransform3D(flyPitch));
+            bodyXf.Children.Add(new RotateTransform3D(flyRoll));
+            bodyXf.Children.Add(flyBob);
+            body.Transform = bodyXf;
+            root.Children.Add(body);
+
+            // Layered regal emerald coat tails + belt
+            body.Children.Add(Part(MakeEllipsoid(0.194, 0.122, 0.146, 12, 18, 0, 0.88, 0), darkLeather));
+            body.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.92, 0.212, 0.160), new RingSpec(0.54, 0.278, 0.208) }, 22, true, true), emeraldSuit));
+            body.Children.Add(Part(MakeBox(0.100, 0.36, 0.026), goldArmor, Place(0, 0.70, 0.184)));
+
+            // Hovering striding legs in black/gold Asgardian boots
+            Model3DGroup lThighP, rThighP, lKneeP, rKneeP;
+            var lThigh = MakePivot(out lThighP, 0.118, 0.86, 0, new Vector3D(1, 0, 0), -14);
+            var rThigh = MakePivot(out rThighP, -0.118, 0.86, 0, new Vector3D(1, 0, 0), 16);
+            var lKnee = MakePivot(out lKneeP, 0, -0.40, 0, new Vector3D(1, 0, 0), 22);
+            var rKnee = MakePivot(out rKneeP, 0, -0.40, 0, new Vector3D(1, 0, 0), 34);
+            foreach (var tp in new[] { lThighP, rThighP })
+            {
+                tp.Children.Add(Part(MakeEllipsoid(0.092, 0.092, 0.092, 10, 12), darkLeather));
+                tp.Children.Add(Part(MakeLimb(0.104, 0.096, 0.078, 0.40, 1.04, 0.36, 18), darkLeather));
+                tp.Children.Add(Part(MakeEllipsoid(0.074, 0.072, 0.080, 8, 12, 0, -0.39, 0.022), goldArmor));
+            }
+            AddSculptedBoot(lKneeP, 0.45, darkLeather, darkLeather, emeraldSuit, 1.00, goldArmor, 0.22);
+            AddSculptedBoot(rKneeP, 0.45, darkLeather, darkLeather, emeraldSuit, 1.00, goldArmor, 0.22);
+            lThighP.Children.Add(lKneeP); rThighP.Children.Add(rKneeP);
+            body.Children.Add(lThighP); body.Children.Add(rThighP);
+
+            Model3DGroup torsoG;
+            MakePivot(out torsoG, 0, 0.92, 0, new Vector3D(1, 0, 0), 2);
+            torsoG.Children.Add(Part(MakeHeroTorso(1.04, 0.94), torsoMat));
+            torsoG.Children.Add(Part(MakeLathe(new[] { new RingSpec(0.094, 0.210, 0.160), new RingSpec(0.020, 0.216, 0.164) }, 22, true, true), goldArmor));
+            foreach (var sx in new[] { 1.0, -1.0 })
+            {
+                torsoG.Children.Add(Part(MakeEllipsoid(0.132, 0.102, 0.122, 10, 14, sx * 0.32, 0.51, 0), goldArmor));
+                torsoG.Children.Add(Part(MakeBox(0.072, 0.024, 0.030), emeraldGlow, Place(sx * 0.20, 0.48, 0.198, 0, 0, sx * -16)));
+            }
+
+            // Billowing royal emerald cape!
+            Model3DGroup capeP;
+            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.13, new Vector3D(1, 0, 0), 36);
+            capeP.Children.Add(Part(MakeCurvedSheet(12, 14, (u, v) =>
+            {
+                double s = u - 0.5;
+                double halfW = 0.26 + 0.44 * Math.Pow(v, 0.72);
+                double x = s * 2.0 * halfW;
+                double y = -1.18 * v + 0.09 * Math.Cos(s * 2.0 * Math.PI) * v;
+                double z = -0.12 * v - 0.42 * Math.Pow(v, 1.24) + 0.08 * Math.Cos(u * 4.0 * Math.PI) * v;
+                return new Point3D(x, y, z);
+            }), capeOuter, null, capeInner));
+            torsoG.Children.Add(capeP);
+
+            // Head + slicked jet-black hair + ICONIC SWEEPING TWIN GOLDEN LOKI HORNS!
+            Model3DGroup headG;
+            MakePivot(out headG, 0, 0.62, 0.01, new Vector3D(1, 0, 0), -4);
+            headG.Children.Add(Part(MakeLimb(0.086, 0.090, 0.106, 0.12, 1.0, 0.5, 14), skinMat));
+            headG.Children.Add(Part(MakeSculptedHead(0.94, 0.98, 0.98), headMat));
+            headG.Children.Add(Part(MakeBox(0.020, 0.048, 0.020), skinMat, Place(0, 0.194, 0.166)));
+            headG.Children.Add(Part(MakeEllipsoid(0.156, 0.096, 0.158, 10, 14, 0, 0.340, -0.044), hairBlack));
+            headG.Children.Add(Part(MakeEllipsoid(0.064, 0.130, 0.112, 8, 12, 0.128, 0.215, -0.072), hairBlack));
+            headG.Children.Add(Part(MakeEllipsoid(0.064, 0.130, 0.112, 8, 12, -0.128, 0.215, -0.072), hairBlack));
+            // Gold Asgardian brow-band crown & nose guard
+            headG.Children.Add(Part(MakeBox(0.240, 0.056, 0.040), goldArmor, Place(0, 0.305, 0.140)));
+            headG.Children.Add(Part(MakeBox(0.048, 0.110, 0.040), goldArmor, Place(0.135, 0.255, 0.090, 0, 26, 0)));
+            headG.Children.Add(Part(MakeBox(0.048, 0.110, 0.040), goldArmor, Place(-0.135, 0.255, 0.090, 0, -26, 0)));
+            // Sweeping curved twin golden horns (smoothly overlapping tapered arched segments!)
+            foreach (var sx in new[] { 1.0, -1.0 })
+            {
+                headG.Children.Add(Part(MakeCone(0.046, 0.038, 0.19, sx * 0.02, -0.01, 10), goldArmor, Place(sx * 0.112, 0.300, 0.088, 12, 0, sx * -20)));
+                headG.Children.Add(Part(MakeCone(0.038, 0.030, 0.22, sx * 0.02, -0.05, 10), goldArmor, Place(sx * 0.168, 0.435, 0.036, -24, 0, sx * -28)));
+                headG.Children.Add(Part(MakeCone(0.028, 0.022, 0.20, sx * 0.01, -0.04, 10), goldArmor, Place(sx * 0.214, 0.560, -0.082, -58, 0, sx * -14)));
+            }
+            // Mischievous glowing emerald eyes
+            headG.Children.Add(Part(MakeBox(0.032, 0.013, 0.014), emeraldGlow, Place(0.044, 0.218, 0.162, 0, 14, 8)));
+            headG.Children.Add(Part(MakeBox(0.032, 0.013, 0.014), emeraldGlow, Place(-0.044, 0.218, 0.162, 0, -14, -8)));
+            headG.Children.Add(Part(MakeBox(0.018, 0.008, 0.016), cyanCore, Place(0.044, 0.218, 0.164, 0, 14, 8)));
+            headG.Children.Add(Part(MakeBox(0.018, 0.008, 0.016), cyanCore, Place(-0.044, 0.218, 0.164, 0, -14, -8)));
+            torsoG.Children.Add(headG);
+
+            // ---- RIGHT ARM (camera-facing): Iconic Golden Chitauri Scepter with Glowing Gem! ----
+            Model3DGroup rArmP, rElbP;
+            var rArm = MakePivot(out rArmP, -0.32, 0.48, 0, new Vector3D(1, 0, 0), -64);
+            var rElb = MakePivot(out rElbP, 0, -0.28, 0, new Vector3D(1, 0, 0), -26);
+            rArmP.Children.Add(Part(MakeLimb(0.084, 0.078, 0.066, 0.28, 1.04, 0.38, 14), darkLeather));
+            rArmP.Children.Add(Part(MakeEllipsoid(0.060, 0.060, 0.060, 8, 12, 0, -0.28, 0), goldArmor));
+            rElbP.Children.Add(Part(MakeLimb(0.072, 0.068, 0.056, 0.25, 1.04, 0.32, 14), emeraldSuit));
+            AddFist(rElbP, -0.29, darkLeather, 1.00, goldArmor);
+            // Sleek long golden Chitauri Scepter tilted proudly UP & forward with glowing cyan blade at top!
+            var scepter = new Model3DGroup { Transform = Place(-0.02, -0.30, 0.04, 110, 0, 0) };
+            scepter.Children.Add(Part(MakeLimb(0.018, 0.020, 0.016, 0.96, 1.0, 0.5, 10), goldArmor, Place(0, 0.42, 0)));
+            scepter.Children.Add(Part(MakeCrescent(0.16, 0.085, 0.05, 0.028, 14), goldArmor, Place(0, 0.48, 0, 0, 0, -90)));
+            scepter.Children.Add(Part(MakeCone(0.042, 0.026, 0.22, 0, 0, 8), goldArmor, Place(0, 0.58, 0)));
+            scepter.Children.Add(Part(MakeEllipsoid(0.058, 0.082, 0.048, 10, 12, 0, 0.47, 0), scepterGem));
+            var sAuraScale = new ScaleTransform3D(0.85, 0.85, 0.85);
+            var sAura = new Model3DGroup { Transform = new Transform3DGroup { Children = { sAuraScale, Place(0, 0.47, 0) } } };
+            sAura.Children.Add(Part(auraQuad, auraMat, null, auraMat));
+            scepter.Children.Add(sAura);
+            rElbP.Children.Add(scepter);
+
+            // ---- LEFT ARM: Swirling In-Plane Emerald Illusion Magic Orb & Rune Disc! ----
+            Model3DGroup lArmP, lElbP;
+            var lArm = MakePivot(out lArmP, 0.32, 0.48, 0, new Vector3D(1, 0, 0), -44);
+            var lElb = MakePivot(out lElbP, 0, -0.28, 0, new Vector3D(1, 0, 0), -46);
+            lArmP.Children.Add(Part(MakeLimb(0.084, 0.078, 0.066, 0.28, 1.04, 0.38, 14), darkLeather));
+            lArmP.Children.Add(Part(MakeEllipsoid(0.060, 0.060, 0.060, 8, 12, 0, -0.28, 0), goldArmor));
+            lElbP.Children.Add(Part(MakeLimb(0.072, 0.068, 0.056, 0.25, 1.04, 0.32, 14), emeraldSuit));
+            lElbP.Children.Add(Part(MakeEllipsoid(0.050, 0.056, 0.048, 8, 12, 0, -0.28, 0.01), skinMat));
+            var lOrbScale = new ScaleTransform3D(0.85, 0.85, 0.85);
+            var lRuneSpin = new AxisAngleRotation3D(new Vector3D(0, 0, 1), 0);
+            var lDiscXf = new Transform3DGroup();
+            lDiscXf.Children.Add(new RotateTransform3D(lRuneSpin));
+            lDiscXf.Children.Add(Place(0, 0, 0, 0, -52, 0));
+            var lMagic = new Model3DGroup { Transform = new Transform3DGroup { Children = { lOrbScale, Place(0.04, -0.34, 0.16) } } };
+            lMagic.Children.Add(Part(MakeDisc(0.27, 0.010, 26), runeMat, lDiscXf));
+            lMagic.Children.Add(Part(MakeEllipsoid(0.068, 0.068, 0.068, 10, 12), emeraldGlow));
+            lMagic.Children.Add(Part(MakeEllipsoid(0.036, 0.036, 0.036, 8, 10), cyanCore));
+            lElbP.Children.Add(lMagic);
+
+            rArmP.Children.Add(rElbP); lArmP.Children.Add(lElbP);
+            torsoG.Children.Add(rArmP); torsoG.Children.Add(lArmP);
+            body.Children.Add(torsoG);
+
+            var hero = WrapViewport("Loki", root, widthPx: 124, heightPx: 44, fovDeg: 39.0, camDist: 7.7, lookY: 1.00, yawDeg: 58, pitchCam: 1.16);
+            hero.Element.Children.Insert(0, BuildLokiMagicLayer(hero, 124, 44));
+
+            AddAnim(hero, flyBob, TranslateTransform3D.OffsetYProperty, a => 0.88 + 0.08 * Math.Sin(a), 1900, 0);
+            AddAnim(hero, flyPitch, AxisAngleRotation3D.AngleProperty, a => 8 + 3 * Math.Cos(a), 1900, 0);
+            AddAnim(hero, flyRoll, AxisAngleRotation3D.AngleProperty, a => 4 * Math.Sin(a), 2300, 0);
+            AddAnim(hero, lThigh, AxisAngleRotation3D.AngleProperty, a => -14 + 6 * Math.Sin(a), 1800, 0);
+            AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => 16 - 6 * Math.Sin(a), 1800, 0);
+            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 36 + 10 * Math.Sin(a) + 4 * Math.Cos(2 * a), 1020, 0);
+            AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -64 + 10 * Math.Sin(a), 1600, 0);
+            AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => -44 - 12 * Math.Sin(a), 1600, 0.8);
+            AddAnim(hero, lRuneSpin, AxisAngleRotation3D.AngleProperty, a => -a * 180.0 / Math.PI, 1900, 0, 24);
+            Func<double, double> sPulse = a => 0.65 + 0.55 * Math.Pow((1.0 + Math.Sin(a * 2.0)) * 0.5, 2.0);
+            AddAnim(hero, sAuraScale, ScaleTransform3D.ScaleXProperty, sPulse, 1500, 0);
+            AddAnim(hero, sAuraScale, ScaleTransform3D.ScaleYProperty, sPulse, 1500, 0);
+            AddAnim(hero, sAuraScale, ScaleTransform3D.ScaleZProperty, sPulse, 1500, 0);
+            Func<double, double> lP = a => 0.78 + 0.34 * Math.Cos(a * 2);
+            AddAnim(hero, lOrbScale, ScaleTransform3D.ScaleXProperty, lP, 1500, 0);
+            AddAnim(hero, lOrbScale, ScaleTransform3D.ScaleYProperty, lP, 1500, 0);
+            AddAnim(hero, lOrbScale, ScaleTransform3D.ScaleZProperty, lP, 1500, 0);
+            return hero;
+        }
+
+        // Lush emerald-gold Loki illusion mist, timeline halo & floating jade sparks (bright from t=0!)
+        static Canvas BuildLokiMagicLayer(Hero3D hero, double vpW, double vpH)
+        {
+            var mask = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
+                GradientStops = new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 0.0),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.22),
+                    new GradientStop(Color.FromArgb(255, 0, 0, 0), 0.80),
+                    new GradientStop(Color.FromArgb(0, 0, 0, 0), 1.0),
+                }
+            };
+            mask.Freeze();
+            var layer = new Canvas { Width = vpW, Height = vpH, IsHitTestVisible = false, ClipToBounds = true, OpacityMask = mask };
+            Canvas.SetLeft(layer, -vpW / 2.0);
+            Canvas.SetTop(layer, -vpH + 1.0);
+
+            var mist = RenderTex(320, 128, dc =>
+            {
+                var bg = new RadialGradientBrush
+                {
+                    GradientStops = new GradientStopCollection
+                    {
+                        new GradientStop(Color.FromArgb(165, 42, 238, 128), 0.0),
+                        new GradientStop(Color.FromArgb(95, 16, 132, 68), 0.48),
+                        new GradientStop(Color.FromArgb(0, 6, 48, 28), 1.0),
+                    }
+                };
+                dc.DrawEllipse(bg, null, new Point(150, 66), 112, 54);
+                var rng = new Random(909);
+                for (int i = 0; i < 24; i++)
+                {
+                    double ex = 44 + rng.NextDouble() * 218;
+                    double ey = 14 + rng.NextDouble() * 98;
+                    double er = 1.8 + rng.NextDouble() * 3.2;
+                    bool goldDot = i % 3 == 0;
+                    var eb = new RadialGradientBrush
+                    {
+                        GradientStops = new GradientStopCollection
+                        {
+                            new GradientStop(goldDot ? Color.FromArgb(245, 255, 240, 150) : Color.FromArgb(245, 198, 255, 224), 0.0),
+                            new GradientStop(goldDot ? Color.FromArgb(0, 224, 174, 38) : Color.FromArgb(0, 24, 210, 110), 1.0),
+                        }
+                    };
+                    dc.DrawEllipse(eb, null, new Point(ex, ey), er, er);
+                }
+            }).Clone();
+            layer.Children.Add(new System.Windows.Shapes.Rectangle { Width = vpW, Height = vpH, Fill = mist });
+
+            var rBrush = MakeEldritchTex(Color.FromRgb(118, 255, 168), Color.FromRgb(220, 182, 56), 14).Clone();
+            rBrush.Opacity = 0.85;
+            var halo = new System.Windows.Shapes.Rectangle { Width = 40, Height = 40, Fill = rBrush };
+            var hRot = new RotateTransform(0, 20, 20);
+            halo.RenderTransform = hRot;
+            Canvas.SetLeft(halo, vpW * 0.28);
+            Canvas.SetTop(halo, 2);
+            layer.Children.Add(halo);
+
+            AddAnim(hero, mist, Brush.OpacityProperty, a => 0.68 + 0.30 * Math.Cos(a * 2), 1900, 0, 24);
+            AddAnim(hero, rBrush, Brush.OpacityProperty, a => 0.58 + 0.36 * Math.Cos(a * 2), 1800, 0, 24);
+            AddAnim(hero, hRot, RotateTransform.AngleProperty, a => -a * 180.0 / Math.PI, 3000, 0, 24);
             return layer;
         }
     }

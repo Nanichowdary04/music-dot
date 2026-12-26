@@ -9,17 +9,18 @@ No installs, no Node/Python runtime, no third-party dependencies — Windows Pow
 ## Features
 
 - **Dynamic Island pill:** Collapses to an `18×18` pulsing dot; expands into a compact `248×106` player (`+34px` when synced lyrics are active).
-- **9 Animated 3D Characters** (built procedurally in [`Heroes3D.cs`](Heroes3D.cs), zero external assets needed):
+- **10 Animated 3D Characters** (built procedurally in [`Heroes3D.cs`](Heroes3D.cs), zero external assets needed, ordered so the featured mystic/Asgardian heroes appear first):
+  - **Thor** — solo heroic flight through a roaring atmospheric thunder storm (drifting indigo-cyan clouds, forked plasma lightning, wind-driven rain & sparks), dual-wielding forged Mjölnir (Nordic Triquetra runes, leather grip & strap) and Stormbreaker (Groot-bark handle, glowing curved blade)
+  - **Scarlet Witch (Wanda)** — levitating Chaos Magic spellcaster with armored crimson corset, iconic horned crown/tiara, flowing auburn hair & cape, glowing red eyes, and counter-spinning **Chaos Magic hex orbs** inside a pulsing ruby halo
+  - **Doctor Strange** — levitating Sorcerer Supreme with layered navy tunic, high-collared billowing **Cloak of Levitation**, glowing emerald **Eye of Agamotto**, silver temple streaks, and counter-spinning golden **Eldritch Mandalas** backed by a glowing sling-ring portal
+  - **Loki** — God of Mischief in emerald-and-gold Asgardian armor with flowing green cape, curved sweeping **golden horned crown**, upright glowing **Chitauri Scepter**, and counter-spinning emerald-gold illusion rune magic
+  - **Captain America** — tactical Avengers sprint with winged **`A`** helmet, chest star, red boots/gloves, and his gleaming concentric red/white/blue **Vibranium Shield**
+  - **Black Panther** — fast feline sprint in matte-obsidian vibranium armor with silver claw necklace, glowing violet kinetic veins, extended silver claws, and pulsing purple kinetic shockwave ripples
   - **Iron Man** — horizontal supersonic flight with cyan/white boot and palm jets
   - **Spider-Man** — pendulum web-swinging with a taut 3D web line
   - **Moon Knight** — gliding/flying with wrapped mask, gold crescent chest disc, and silver-slate cape
   - **Batman** — forward-leaning Arkham sprint with scalloped cape
-  - **Thor** — solo heroic flight through a roaring atmospheric thunder storm (drifting indigo-cyan clouds, forked plasma lightning, wind-driven rain & sparks), dual-wielding forged Mjölnir (Nordic Triquetra runes, leather grip & strap) and Stormbreaker (Groot-bark handle, glowing curved blade)
-  - **Captain America** — tactical Avengers sprint with winged **`A`** helmet, chest star, red boots/gloves, and his gleaming concentric red/white/blue **Vibranium Shield**
-  - **Scarlet Witch (Wanda)** — levitating Chaos Magic spellcaster with armored crimson corset, iconic horned crown/tiara, flowing auburn hair & cape, glowing red eyes, and counter-spinning **Chaos Magic hex orbs** inside a pulsing ruby halo
-  - **Doctor Strange** — levitating Sorcerer Supreme with layered navy tunic, high-collared billowing **Cloak of Levitation**, glowing emerald **Eye of Agamotto**, silver temple streaks, and counter-spinning golden **Eldritch Mandalas** backed by a glowing sling-ring portal
-  - **Black Panther** — fast feline sprint in matte-obsidian vibranium armor with silver claw necklace, glowing violet kinetic veins, extended silver claws, and pulsing purple kinetic shockwave ripples
-- **Auto-match hero to mood:** Automatically picks the hero matching the song title/artist (toggleable from the right-click **Character** menu).
+- **Smart rotation + auto-match:** Starts with **Thor → Scarlet Witch → Doctor Strange → Loki** and cycles every `20s` while open & playing (plus exact title/mood matching and fair round-robin song rotation, all toggleable from the right-click **Character** menu).
 - **Live audio-reactive equalizer & edge glow:** Reads real Windows Core Audio peaks via COM (`IAudioMeterInformation`) in compiled C# to drive the equalizer bars, subtle border opacity pulse, and hero energy bounce.
 - **Synced karaoke lyrics:** Fetches timed lyrics from [lrclib.net](https://lrclib.net) with a smooth gradient sweep across the current line, plus automatic transliteration to English letters for Hindi, Bengali, Punjabi, and Gujarati lyrics.
 - **Vector trails & seek bursts:** Each hero shows a subtle motion trail and fires a brief burst animation when you scrub the progress bar.
@@ -152,7 +153,7 @@ $LowBattery = 20       # low-battery alert threshold (%)
 ## Repository Contents
 
 - `MusicDot.ps1` — Main WPF Dynamic Island UI, WinRT media controls, Core Audio meter, lyrics, peeks, and search
-- `Heroes3D.cs` — Procedural C# WPF `Viewport3D` character engine (Iron Man, Spider-Man, Moon Knight, Batman, Thor, Captain America, Scarlet Witch, Doctor Strange, Black Panther)
+- `Heroes3D.cs` — Procedural C# WPF `Viewport3D` character engine (Thor, Scarlet Witch, Doctor Strange, Loki, Captain America, Black Panther, Iron Man, Spider-Man, Moon Knight, Batman)
 - `start.js` — Hidden launcher with auto-restart (handles paths with spaces on Windows 10 & 11)
 - `Start Music Dot.cmd` — One-click launcher
 - `pictures/.gitkeep` — Optional drop-in folder for custom PNG characters

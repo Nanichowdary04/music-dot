@@ -308,7 +308,7 @@ catch {
     }
 }
 
-# 3D articulated characters (Iron Man, Spider-Man, Moon Knight, Batman, Thor, Captain America, Scarlet Witch, Doctor Strange, Black Panther) compiled & cached next to this script.
+# 3D articulated characters (Thor, Scarlet Witch, Doctor Strange, Loki, Captain America, Black Panther, Iron Man, Spider-Man, Moon Knight, Batman) compiled & cached next to this script.
 $h3dSrc = Join-Path $PSScriptRoot 'Heroes3D.cs'
 $h3dDll = Join-Path $PSScriptRoot 'Heroes3D.dll'
 if (Test-Path -LiteralPath $h3dSrc) {
@@ -873,6 +873,22 @@ function New-HeroOverlay($name) {
             $wave = [Windows.Markup.XamlReader]::Parse("<Ellipse xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='22' Height='22' Stroke='#C084FC' StrokeThickness='2.4' Fill='#309333EA' Canvas.Left='-11' Canvas.Top='-25'/>")
             $null = $burst.Children.Add($wave)
         }
+        'Loki*' {
+            # Drifting emerald-gold mischief sparks + glowing green-gold rune diamond burst on seek!
+            foreach ($i in 0..4) {
+                $col = if ($i % 2 -eq 0) { '#38FF8A' } else { '#F4CE52' }
+                $dot = [Windows.Markup.XamlReader]::Parse("<Ellipse xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Width='3.2' Height='3.2' Fill='$col' Opacity='0'/>")
+                $dt = New-Object Windows.Media.TranslateTransform
+                $dot.RenderTransform = $dt
+                $null = $trail.Children.Add($dot)
+                $late = 2 * [Math]::PI * $i / 5
+                $moves += @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::XProperty; Run = New-Run { param($a) -12 - 9 * $a }.GetNewClosure() 1550 $late },
+                          @{ Move = $dt; Property = [Windows.Media.TranslateTransform]::YProperty; Run = New-Run { param($a) -16 + 5 * [Math]::Sin($a * 2 + $i) }.GetNewClosure() 1550 $late },
+                          @{ Move = $dot; Property = [Windows.UIElement]::OpacityProperty; Run = New-Run { param($a) 0.86 * [Math]::Sin($a / 2) }.GetNewClosure() 1550 $late }
+            }
+            $rune = [Windows.Markup.XamlReader]::Parse("<Polygon xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Points='0,-28 11,-14 0,0 -11,-14' Stroke='#F4CE52' StrokeThickness='2' Fill='#4522E57A'/>")
+            $null = $burst.Children.Add($rune)
+        }
     }
     $bs = New-Object Windows.Media.ScaleTransform(0.5, 0.5, 0, -14)
     $burst.RenderTransform = $bs
@@ -901,29 +917,41 @@ function Trigger-SeekBurst {
     Start-Fade $sc ([Windows.Media.ScaleTransform]::ScaleYProperty) 1.45 420 0.55
 }
 
-# Mood/title auto-matching (Option 7)
+# Mood/title auto-matching + fair round-robin cycle so Thor, Wanda, Strange & Loki show up right away!
 $autoMood = $true
+$autoCycle = $true
+$cycleSeconds = 20
+$heroDeckIdx = 0
+$nextHeroAt = [DateTime]::Now.AddSeconds($cycleSeconds)
 function Get-MoodHero($key) {
     $k = "$key".ToLowerInvariant()
-    if ($heroes.Count -ge 9 -and $k -match 'panther|wakanda|vibranium|pray for me|all the stars|claw|jungle|king|royal|purple|savage|hunt|beast') { return 8 } # Black Panther
-    if ($heroes.Count -ge 8 -and $k -match 'strange|doctor|magic|spell|portal|time|mystic|sorcerer|multiverse|mind|cosmos|galaxy|gold|wizard|mirror') { return 7 } # Doctor Strange
-    if ($heroes.Count -ge 7 -and $k -match 'wanda|scarlet|witch|hex|chaos|crimson|ruby|red|curse|wicked|venom|toxic|darkness|fever|spellbound|madness') { return 6 } # Scarlet Witch
-    if ($heroes.Count -ge 6 -and $k -match 'captain|america|shield|soldier|freedom|anthem|flag|heroic|brave|honor|march|star spangled|avenger|assemble|glory') { return 5 } # Captain America
-    if ($heroes.Count -ge 5 -and $k -match 'thor|thunder|storm|lightning|viking|valhalla|hammer|axe|asgard|odin|epic|battle|warrior|revenge|immigrant|god') { return 4 } # Thor
-    if ($k -match 'dark|night|shadow|batman|gotham|vengeance|noir|rock|rage|black|way|bruce|heavy|demon|hell|blood') { return 3 } # Batman
-    if ($k -match 'moon|midnight|love|dream|slow|sad|alone|chill|lofi|sleep|rain|ghost|soul|calm|knight|empty|soft|tear|broken') { return 2 } # Moon Knight
-    if ($k -match 'spider|web|sunflower|happy|dance|party|pop|jump|vibe|summer|groove|fun|shine|young|smile|candy|sweet|bounce') { return 1 } # Spider-Man
-    if ($k -match 'iron|stark|metal|power|fire|rocket|star|hype|fast|run|war|gold|hero|boost|energy|light|electric|burn') { return 0 } # Iron Man
-    # Deterministic fair rotation fallback across all heroes
-    $sum = 0; foreach ($ch in $k.ToCharArray()) { $sum += [int]$ch }
-    return ($sum % $heroes.Count)
+    $pick = {
+        param([string]$prefix)
+        for ($i = 0; $i -lt $heroNames.Count; $i++) { if ($heroNames[$i] -like "$prefix*") { return $i } }
+        return -1
+    }
+    # Match specific character/theme titles first so generic words don't trap every song on one hero!
+    if ($k -match 'thor|thunder|storm|lightning|viking|valhalla|mjolnir|stormbreaker|asgard|odin|immigrant') { $h = & $pick 'Thor'; if ($h -ge 0) { return $h } }
+    if ($k -match 'wanda|scarlet|witch|hex|chaos|crimson|scarlett|maximoff|curse|wicked|spellbound') { $h = & $pick 'Scarlet'; if ($h -ge 0) { return $h } }
+    if ($k -match 'strange|doctor|sorcerer|multiverse|mystic|portal|agamotto|kamar|wizard|spell') { $h = & $pick 'Doctor'; if ($h -ge 0) { return $h } }
+    if ($k -match 'loki|mischief|glorious|scepter|tesseract|illusion|tricks|jotunheim|\btva\b') { $h = & $pick 'Loki'; if ($h -ge 0) { return $h } }
+    if ($k -match 'captain|america|shield|soldier|star spangled|avenger|assemble|freedom') { $h = & $pick 'Captain'; if ($h -ge 0) { return $h } }
+    if ($k -match 'panther|wakanda|vibranium|pray for me|all the stars|tchalla') { $h = & $pick 'Black'; if ($h -ge 0) { return $h } }
+    if ($k -match 'iron man|tony|stark|jarvis|arc reactor|back in black|shoot to thrill') { $h = & $pick 'Iron'; if ($h -ge 0) { return $h } }
+    if ($k -match 'spider|spidey|sunflower|parker|miles morales|web') { $h = & $pick 'Spider'; if ($h -ge 0) { return $h } }
+    if ($k -match 'moon knight|khonshu|marc spector|midnight') { $h = & $pick 'Moon'; if ($h -ge 0) { return $h } }
+    if ($k -match 'batman|gotham|vengeance|bruce wayne|dark knight|joker') { $h = & $pick 'Bat'; if ($h -ge 0) { return $h } }
+    # Fair round-robin fallback across all 10 heroes (starts with Thor, Wanda, Strange, Loki!)
+    $idx = $script:heroDeckIdx % [Math]::Max(1, $heroes.Count)
+    $script:heroDeckIdx = ($script:heroDeckIdx + 1) % [Math]::Max(1, $heroes.Count)
+    return $idx
 }
 
 $heroNow = 0
 $null = $stage.Children.Add($heroes[0])
 $heroScale = New-Object Windows.Media.ScaleTransform(1, 1, 0, -14)
 $stage.RenderTransform = $heroScale
-# The heroes take turns, one song each (auto-matched by mood, or picked from the right-click menu).
+# The heroes take turns quickly (auto-matched on specific titles, round-robin on songs, and cycling every 20s while open).
 function Move-Hero($on) {
     foreach ($j in $heroes[$script:heroNow].Tag) { $j.Move.BeginAnimation($j.Property, $(if ($on) { $j.Run } else { $null })) }
     $ov = $script:heroOverlays[$script:heroNow]
@@ -933,6 +961,7 @@ function Set-Hero($index) {
     if ($heroes.Count -eq 0) { return }
     Move-Hero $false
     $script:heroNow = (($index % $heroes.Count) + $heroes.Count) % $heroes.Count
+    $script:nextHeroAt = [DateTime]::Now.AddSeconds($script:cycleSeconds)
     $stage.Children.Clear()
     $null = $stage.Children.Add($heroes[$script:heroNow])
     Move-Hero ($script:moving -and $script:open)
@@ -945,7 +974,7 @@ function Switch-Hero {
     }
 }
 
-# Right-click Character submenu (5 3D heroes + auto-mood toggle + next).
+# Right-click Character submenu (10 3D heroes + auto-mood + 20s cycle + next).
 if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
     for ($hi = 0; $hi -lt $heroes.Count; $hi++) {
         $mi = New-Object Windows.Controls.MenuItem -Property @{ Header = $heroNames[$hi]; Tag = $hi }
@@ -956,6 +985,9 @@ if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
     $moodMi = New-Object Windows.Controls.MenuItem -Property @{ Header = 'Auto-match hero to mood'; IsCheckable = $true; IsChecked = $true }
     $moodMi.Add_Click({ param($s, $e) $script:autoMood = [bool]$s.IsChecked })
     $null = $ui.CharacterMenu.Items.Add($moodMi)
+    $cycleMi = New-Object Windows.Controls.MenuItem -Property @{ Header = "Cycle heroes every ${cycleSeconds}s"; IsCheckable = $true; IsChecked = $true }
+    $cycleMi.Add_Click({ param($s, $e) $script:autoCycle = [bool]$s.IsChecked; $script:nextHeroAt = [DateTime]::Now.AddSeconds($script:cycleSeconds) })
+    $null = $ui.CharacterMenu.Items.Add($cycleMi)
     $nextMi = New-Object Windows.Controls.MenuItem -Property @{ Header = 'Next character' }
     $nextMi.Add_Click({ Set-Hero ($script:heroNow + 1) })
     $null = $ui.CharacterMenu.Items.Add($nextMi)
@@ -1583,6 +1615,7 @@ function Update-Dot {
     if ($script:desk -and -not $was -and -not $script:open) { Set-Open $true }
     if ($was -and -not $script:desk) { $script:lastHover = [DateTime]::MinValue }   # work has started: no need to wait
     if ($script:open) {
+        if ($script:autoCycle -and $script:moving -and $now -ge $script:nextHeroAt) { Set-Hero ($script:heroNow + 1) }
         if ($ui.Island.IsMouseOver -or ($searching -and $win.IsActive)) { $script:lastHover = $now }
         elseif (-not $script:desk -and ($now - $script:lastHover).TotalSeconds -gt $CloseAfter) { Set-Open $false }
     }
