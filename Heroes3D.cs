@@ -1570,14 +1570,14 @@ namespace MusicDot
                 torsoG.Children.Add(Part(MakeEllipsoid(0.072, 0.072, 0.026, 10, 16, sx * 0.19, 0.48, 0.205), silverPlate));
             }
             Model3DGroup capeP;
-            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.14, new Vector3D(1, 0, 0), 48);
+            var capeSwing = MakePivot(out capeP, 0, 0.58, -0.14, new Vector3D(1, 0, 0), 68);
             var capeMesh = MakeCurvedSheet(12, 14, (u, v) =>
             {
                 double s = u - 0.5;
-                double halfW = 0.25 + 0.36 * Math.Pow(v, 0.72);
+                double halfW = 0.24 + 0.32 * Math.Pow(v, 0.72);
                 double x = s * 2.0 * halfW;
-                double y = -1.04 * v + 0.08 * Math.Cos(s * Math.PI * 2.0) * v;
-                double z = -0.14 * v - 0.42 * Math.Pow(v, 1.28) + 0.08 * Math.Cos(u * 4.0 * Math.PI) * v;
+                double y = -0.88 * v + 0.06 * Math.Cos(s * Math.PI * 2.0) * v;
+                double z = -0.14 * v - 0.44 * Math.Pow(v, 1.24) + 0.07 * Math.Cos(u * 4.0 * Math.PI) * v;
                 return new Point3D(x, y, z);
             });
             capeP.Children.Add(Part(capeMesh, capeOuter, null, capeInner));
@@ -1660,7 +1660,7 @@ namespace MusicDot
             AddAnim(hero, rThigh, AxisAngleRotation3D.AngleProperty, a => 14 - 6 * Math.Sin(a), 1200, 0);
             AddAnim(hero, rArm, AxisAngleRotation3D.AngleProperty, a => -148 + 5 * Math.Cos(a), 1400, 0);
             AddAnim(hero, lArm, AxisAngleRotation3D.AngleProperty, a => 52 - 6 * Math.Cos(a), 1400, 0);
-            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 48 + 10 * Math.Sin(a) + 4 * Math.Cos(2 * a), 780, 0);
+            AddAnim(hero, capeSwing, AxisAngleRotation3D.AngleProperty, a => 68 + 8 * Math.Sin(a) + 3 * Math.Cos(2 * a), 780, 0);
 
             Func<double, double> mPulse = a => 0.55 + 0.65 * Math.Pow((1.0 + Math.Sin(a * 2.0)) * 0.5, 2.0);
             AddAnim(hero, mAuraScale, ScaleTransform3D.ScaleXProperty, mPulse, 1400, 0);

@@ -1057,29 +1057,29 @@ function Get-MoodHero($key) {
     if ($k -match 'moon knight|khonshu|marc spector|a man without love') { return (Pick-HeroFromPool 'ex-moon' @('Moon Knight')) }
     if ($k -match 'batman|gotham|bruce wayne|dark knight|something in the way|joker') { return (Pick-HeroFromPool 'ex-bat' @('Batman')) }
 
-    # 2. Broad song-mood / genre matching (English + Indian cinema / hip-hop / phonk / EDM / chill)
+    # 2. Broad song-mood / genre matching (word-bounded so e.g. "Rocky-Shiv" never matches "rock"!)
     $script:songMatchMode = 'mood'
-    if ($k -match 'aggressive|rage|angry|fury|beast|monster|thunder|storm|lightning|viking|battle|\bwar\b|warrior|mass\b|bgm|entry|rudra|tandav|shiva|mahadev|rakshasa|demon|hell|metal|rock|heavy|phonk|drill|gangster|savage|hunt|\bkill\b|blood|revenge|aarambh|aari|kuthu|dhurandhar|banger|strike|slayer|wrath|danger|workout|gym|attack|fight|smash|drop|beast mode') {
+    if ($k -match '\b(aggressive|rage|angry|fury|beast|monster|thunder|storm|lightning|viking|battle|war|warrior|mass|bgm|entry|rudra|tandav|shiva|mahadev|rakshasa|demon|hell|metal|rock|heavy|phonk|drill|gangster|savage|hunt|kill|blood|revenge|aarambh|aari|kuthu|dhurandhar|banger|strike|slayer|wrath|danger|workout|gym|attack|fight|smash|drop|beast mode)\b') {
         $script:songMoodPool = @('Thor', 'Black Panther', 'Batman')
         return (Pick-HeroFromPool 'aggressive' $script:songMoodPool)
     }
-    if ($k -match 'witch|curse|hex|chaos|crimson|ruby|wicked|toxic|venom|poison|haunt|obsession|madness|devil|psycho|dark|shadow|evil|villain|mischief|illusion|tricks|slick|swag|attitude|mafia|\bdon\b|bad guy|badman|cunning|trap|fa9la') {
+    if ($k -match '\b(witch|curse|hex|chaos|crimson|ruby|wicked|toxic|venom|poison|haunt|obsession|madness|devil|psycho|dark|shadow|evil|villain|mischief|illusion|tricks|slick|swag|attitude|mafia|don|bad guy|badman|cunning|trap|fa9la)\b') {
         $script:songMoodPool = @('Scarlet Witch', 'Loki')
         return (Pick-HeroFromPool 'dark-magic' $script:songMoodPool)
     }
-    if ($k -match 'hero|anthem|glory|honor|brave|march|soldier|freedom|victory|champion|legend|rise|unstoppable|invincible|courage|epic|pride|salute|shield|rocket|turbo|boost|electric|laser|neon|techno|edm|cyber|future|iron|steel|titanium|power|fire|burn|hype') {
+    if ($k -match '\b(hero|anthem|glory|honor|brave|march|soldier|freedom|victory|champion|legend|rise|unstoppable|invincible|courage|epic|pride|salute|shield|rocket|turbo|boost|electric|laser|neon|techno|edm|cyber|future|iron|steel|titanium|power|fire|burn|hype)\b') {
         $script:songMoodPool = @('Captain America', 'Iron Man')
         return (Pick-HeroFromPool 'heroic' $script:songMoodPool)
     }
-    if ($k -match 'strange|mystic|cosmos|cosmic|galaxy|universe|space|planet|astral|\btime\b|portal|wizard|magic|spell|orbit|aurora|zen|meditat|instrumental|orchestr|interstellar|echo|ethereal|spirit|miracle|mystery|nebula|horizon|voyage|odyssey|synth') {
+    if ($k -match '\b(strange|mystic|cosmos|cosmic|galaxy|universe|space|planet|astral|time|portal|wizard|magic|spell|orbit|aurora|zen|meditation|instrumental|orchestra|interstellar|echo|ethereal|spirit|miracle|mystery|nebula|horizon|voyage|odyssey|synth)\b') {
         $script:songMoodPool = @('Doctor Strange', 'Moon Knight')
         return (Pick-HeroFromPool 'mystic' $script:songMoodPool)
     }
-    if ($k -match 'happy|party|dance|nach|disco|\bdj\b|club|groove|funk|\bpop\b|summer|sunny|smile|joy|jump|bounce|vibe|candy|sweet|celebrate|bhangra|garba|weekend|feel good|clap|shake|uptown|sugar|honey|fun') {
+    if ($k -match '\b(happy|party|dance|nach|disco|dj|club|groove|funk|pop|summer|sunny|smile|joy|jump|bounce|vibe|candy|sweet|celebrate|bhangra|garba|weekend|feel good|clap|shake|uptown|sugar|honey|fun)\b') {
         $script:songMoodPool = @('Spider-Man', 'Iron Man')
         return (Pick-HeroFromPool 'party' $script:songMoodPool)
     }
-    if ($k -match 'sad|cry|tear|broken|alone|lonely|empty|hurt|pain|lost|miss|goodbye|farewell|yaad|dard|judai|bewafa|tanha|khamosh|lofi|lo-fi|chill|calm|soft|slow|sleep|rain|night|midnight|moon|soul|acoustic|ballad|melancholy|ishq|pyaar|dil|mohabbat|ranjheya|romantic|love|heart|whisper|dream') {
+    if ($k -match '\b(sad|cry|tear|broken|alone|lonely|empty|hurt|pain|lost|miss|goodbye|farewell|yaad|dard|judai|bewafa|tanha|khamosh|lofi|lo-fi|chill|calm|soft|slow|sleep|rain|night|midnight|moon|soul|acoustic|ballad|melancholy|ishq|pyaar|dil|mohabbat|ranjheya|humnava|romantic|love|heart|whisper|dream)\b') {
         $script:songMoodPool = @('Moon Knight', 'Doctor Strange')
         return (Pick-HeroFromPool 'calm' $script:songMoodPool)
     }
@@ -1563,7 +1563,13 @@ function Update-Lyrics($at, $length) {
     if ($script:lyricTask -and $script:lyricTask.IsCompleted) {
         $task = $script:lyricTask; $script:lyricTask = $null
         if ($task.Status -eq 'RanToCompletion') {
-            try { $script:lyricHits = @(ConvertFrom-Json $task.Result) } catch { $script:lyricHits = @() }
+            # PowerShell 5.1 wraps ConvertFrom-Json arrays inside @(...) as a 1-element nested array — unwrap cleanly!
+            try {
+                $parsedJson = ConvertFrom-Json $task.Result
+                if ($parsedJson -is [array]) { $script:lyricHits = $parsedJson }
+                elseif ($null -ne $parsedJson) { $script:lyricHits = @($parsedJson) }
+                else { $script:lyricHits = @() }
+            } catch { $script:lyricHits = @() }
         } else { $script:lyricHits = @() }
         # Fall back to broad q= search if strict track_name+artist_name returned nothing!
         if ($script:lyricHits.Count -eq 0 -and -not $script:lyricUsedFallback -and $script:lyricFallbackQuery) {
