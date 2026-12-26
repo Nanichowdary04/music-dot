@@ -927,10 +927,10 @@ $nextHeroAt = [DateTime]::Now.AddSeconds($cycleSeconds)
 $songMatchMode = 'auto'   # 'exact' | 'mood' | 'auto'
 $songMoodPool = @()
 $songCoverCols = @()
+$songHeroLocked = $false
 $songEnergyAvg = 0.0
 $energySamples = 0
 $energyTierNow = -1
-$energySwitchAt = [DateTime]::MinValue
 
 # Signature hero RGB colors (used to match the 3D hero to the song's album-art palette!).
 $heroPalette = @{
@@ -1015,13 +1015,18 @@ function Pick-BestColorHero([object[]]$coverCols, [string[]]$poolNames, [int]$en
 
 function Apply-SongColorHero([object[]]$coverCols) {
     $script:songCoverCols = @($coverCols)
-    if (-not $script:autoMood -or -not $script:songKey -or $script:songKey -eq 'none') { return }
-    if ($script:songMatchMode -eq 'exact') { return }
+    if ($script:songHeroLocked -or -not $script:autoMood -or -not $script:songKey -or $script:songKey -eq 'none') { return }
+    if ($script:songMatchMode -eq 'exact') { $script:songHeroLocked = $true; return }
+    $tier = if ($script:energySamples -ge 12) {
+        if ($script:songEnergyAvg -ge 0.74) { 3 } elseif ($script:songEnergyAvg -ge 0.56) { 2 } elseif ($script:songEnergyAvg -ge 0.36) { 1 } else { 0 }
+    } else { -1 }
     if ($script:songMatchMode -eq 'mood' -and $script:songMoodPool.Count -gt 0) {
-        Set-Hero (Pick-BestColorHero $coverCols $script:songMoodPool $script:energyTierNow)
+        Set-Hero (Pick-BestColorHero $coverCols $script:songMoodPool $tier)
     } else {
-        Set-Hero (Pick-BestColorHero $coverCols @() $script:energyTierNow)
+        Set-Hero (Pick-BestColorHero $coverCols @() $tier)
     }
+    # Lock the chosen hero for the entire song so it never flips back and forth while lyrics play!
+    $script:songHeroLocked = $true
 }
 
 function Pick-HeroFromPool([string]$bucket, [string[]]$names) {
@@ -1059,7 +1064,7 @@ function Get-MoodHero($key) {
 
     # 2. Broad song-mood / genre matching (word-bounded so e.g. "Rocky-Shiv" never matches "rock"!)
     $script:songMatchMode = 'mood'
-    if ($k -match '\b(aggressive|rage|angry|fury|beast|monster|thunder|storm|lightning|viking|battle|war|warrior|mass|bgm|entry|rudra|tandav|shiva|mahadev|rakshasa|demon|hell|metal|rock|heavy|phonk|drill|gangster|savage|hunt|kill|blood|revenge|aarambh|aari|kuthu|dhurandhar|banger|strike|slayer|wrath|danger|workout|gym|attack|fight|smash|drop|beast mode)\b') {
+    if ($k -match '\b(aggressive|rage|angry|fury|beast|monster|thunder|storm|lightning|viking|battle|war|warrior|mass|bgm|entry|rudra|tandav|shiva|mahadev|rakshasa|demon|hell|metal|rock|heavy|phonk|drill|gangster|savage|hunt|kill|qatal|katal|badmash|shoorveer|sher|baadshah|blood|revenge|aarambh|aari|kuthu|dhurandhar|banger|strike|slayer|wrath|danger|workout|gym|attack|fight|smash|drop|beast mode)\b') {
         $script:songMoodPool = @('Thor', 'Black Panther', 'Batman')
         return (Pick-HeroFromPool 'aggressive' $script:songMoodPool)
     }
@@ -1093,7 +1098,7 @@ function Get-MoodHero($key) {
 }
 
 function Update-MoodByEnergy($energy) {
-    if (-not $script:autoMood -or $script:songMatchMode -ne 'auto' -or -not $script:songKey -or $script:songKey -eq 'none') { return }
+    if ($script:songHeroLocked -or -not $script:autoMood -or $script:songMatchMode -ne 'auto' -or -not $script:songKey -or $script:songKey -eq 'none') { return }
     if ($energy -lt 0.04) { return }
     $script:energySamples++
     if ($script:energySamples -eq 1) { $script:songEnergyAvg = $energy }
@@ -1104,19 +1109,14 @@ function Update-MoodByEnergy($energy) {
     if ($script:energySamples -lt 35) { return }
     $avg = $script:songEnergyAvg
     $tier = if ($avg -ge 0.74) { 3 } elseif ($avg -ge 0.56) { 2 } elseif ($avg -ge 0.36) { 1 } else { 0 }
-    if ($script:energyTierNow -eq -1) {
-        $script:energyTierNow = $tier
-        $script:energySwitchAt = [DateTime]::Now
-    } elseif ([Math]::Abs($tier - $script:energyTierNow) -ge 2 -and ([DateTime]::Now - $script:energySwitchAt).TotalSeconds -ge 15) {
-        $script:energyTierNow = $tier
-        $script:energySwitchAt = [DateTime]::Now
-    } else { return }
-
+    $script:energyTierNow = $tier
     if ($script:songCoverCols -and $script:songCoverCols.Count -gt 0) {
         Set-Hero (Pick-BestColorHero $script:songCoverCols @() $tier)
     } else {
         Set-Hero (Pick-HeroFromPool "en-$tier" (Get-HeroEnergyPool $tier))
     }
+    # Decide ONCE per song and lock immediately (no mid-song flipping when verses/choruses change!).
+    $script:songHeroLocked = $true
 }
 
 $heroNow = 0
@@ -1131,9 +1131,11 @@ function Move-Hero($on) {
 }
 function Set-Hero($index) {
     if ($heroes.Count -eq 0) { return }
-    Move-Hero $false
-    $script:heroNow = (($index % $heroes.Count) + $heroes.Count) % $heroes.Count
+    $next = (($index % $heroes.Count) + $heroes.Count) % $heroes.Count
     $script:nextHeroAt = [DateTime]::Now.AddSeconds($script:cycleSeconds)
+    if ($next -eq $script:heroNow -and $stage.Children.Count -gt 0) { return }
+    Move-Hero $false
+    $script:heroNow = $next
     $stage.Children.Clear()
     $null = $stage.Children.Add($heroes[$script:heroNow])
     Move-Hero ($script:moving -and $script:open)
@@ -1143,10 +1145,22 @@ function Switch-Hero {
     $script:energySamples = 0
     $script:energyTierNow = -1
     $script:songCoverCols = @()
+    $script:songHeroLocked = $false
     if ($script:autoMood -and $script:songKey -and $script:songKey -ne 'none') {
-        Set-Hero (Get-MoodHero $script:songKey)
+        $picked = Get-MoodHero $script:songKey
+        if ($script:songMatchMode -eq 'exact') {
+            Set-Hero $picked
+            $script:songHeroLocked = $true
+        } elseif ($script:songMatchMode -eq 'mood') {
+            Set-Hero $picked
+            # Stay unlocked only until the first cover art arrives to refine color within the mood pool.
+        } else {
+            # Wait briefly for cover art or initial audio energy to lock one single hero without flickering.
+            Set-Hero $picked
+        }
     } else {
         Set-Hero ($script:heroNow + 1)
+        $script:songHeroLocked = $true
     }
 }
 
@@ -1154,7 +1168,7 @@ function Switch-Hero {
 if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
     for ($hi = 0; $hi -lt $heroes.Count; $hi++) {
         $mi = New-Object Windows.Controls.MenuItem -Property @{ Header = $heroNames[$hi]; Tag = $hi }
-        $mi.Add_Click({ param($s, $e) Set-Hero ([int]$s.Tag) })
+        $mi.Add_Click({ param($s, $e) Set-Hero ([int]$s.Tag); $script:songHeroLocked = $true })
         $null = $ui.CharacterMenu.Items.Add($mi)
     }
     $null = $ui.CharacterMenu.Items.Add((New-Object Windows.Controls.Separator))
@@ -1165,7 +1179,7 @@ if ($ui.CharacterMenu -and $heroes.Count -gt 0) {
     $cycleMi.Add_Click({ param($s, $e) $script:autoCycle = [bool]$s.IsChecked; $script:nextHeroAt = [DateTime]::Now.AddSeconds($script:cycleSeconds) })
     $null = $ui.CharacterMenu.Items.Add($cycleMi)
     $nextMi = New-Object Windows.Controls.MenuItem -Property @{ Header = 'Next character' }
-    $nextMi.Add_Click({ Set-Hero ($script:heroNow + 1) })
+    $nextMi.Add_Click({ Set-Hero ($script:heroNow + 1); $script:songHeroLocked = $true })
     $null = $ui.CharacterMenu.Items.Add($nextMi)
 }
 
